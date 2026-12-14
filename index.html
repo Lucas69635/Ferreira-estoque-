@@ -326,7 +326,8 @@ function juninhoParseMovement(raw){
  else if(/\b(retirar|retire|tirar|tire|saida|baixar|consumir)\b/.test(q))tipo="saida";
  else if(/\b(adicionar|adicione|entrada|colocar|coloque|recebi|receber|repor)\b/.test(q))tipo="entrada";
  if(!tipo)return null;
- const qtyMatch=q.match(/\b(\d+(?:[.,]\d+)?)\s*(kg|quilo(?:s)?|unidade(?:s)?|un|pacote(?:s)?|caixa(?:s)?)?\b/);
+ const qtyText=q.replace(/\bcamara(?: fria)?\s*\d+\b/g," ");
+ const qtyMatch=qtyText.match(/\b(\d+(?:[.,]\d+)?)\s*(kg|quilo(?:s)?|unidade(?:s)?|un|pacote(?:s)?|caixa(?:s)?)?\b/);
  const quantidade=qtyMatch?Number(qtyMatch[1].replace(",",".")):NaN;
  const produto=juninhoFindProduct(q);
  const origem=tipo==="entrada"?null:juninhoFindChamber(q);
