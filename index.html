@@ -153,8 +153,8 @@ th{position:sticky;top:0}
 
 <button id="juninhoLaunch" class="juninho-launch" type="button">🤖 Juninho</button>
 <section id="juninhoPanel" class="juninho-panel hidden" aria-label="Assistente Juninho">
- <header class="juninho-head"><div><strong>🤖 Juninho</strong><small>Assistente do açougue · consulta de estoque</small></div><button id="juninhoClose" type="button" aria-label="Fechar" style="background:transparent;color:white;border:0;font-size:22px">×</button></header>
- <div id="juninhoMessages" class="juninho-messages"><div class="juninho-msg bot">Oi! Sou o Juninho. 👋<br>Posso consultar produtos e saldos das câmaras. Experimente: “quanto tem de acém?”</div></div>
+ <header class="juninho-head"><div><strong>🤖 Juninho</strong><small>Assistente do açougue · consultas e movimentações com confirmação</small></div><button id="juninhoClose" type="button" aria-label="Fechar" style="background:transparent;color:white;border:0;font-size:22px">×</button></header>
+ <div id="juninhoMessages" class="juninho-messages"><div class="juninho-msg bot">Oi! Sou o Juninho. 👋<br>Posso consultar saldos e preparar movimentações com sua confirmação. Experimente: “quanto tem de acém?”</div></div>
  <form id="juninhoForm" class="juninho-compose"><input id="juninhoInput" autocomplete="off" placeholder="Pergunte ao Juninho..." aria-label="Mensagem para Juninho"><button id="juninhoVoice" class="voice" type="button" title="Falar">🎙️</button><button type="submit">Enviar</button></form>
 </section>
 </main>
@@ -302,25 +302,91 @@ $("juninhoLaunch").onclick=()=>juninhoPanel.classList.toggle("hidden");
 $("juninhoClose").onclick=()=>juninhoPanel.classList.add("hidden");
 function juninhoSay(text,who="bot"){const d=document.createElement("div");d.className="juninho-msg "+who;d.textContent=text;juninhoMessages.appendChild(d);juninhoMessages.scrollTop=juninhoMessages.scrollHeight;}
 function normalizeText(s){return String(s||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().trim();}
+let juninhoPendingMovement=null;
+function juninhoFindProduct(q){
+ return products.find(p=>{const n=normalizeText(p.nome);return n&&q.includes(n);});
+}
+function juninhoFindChamber(q,excludeId=null){
+ const normalized=normalizeText(q);
+ const exact=chambers.find(c=>c.id!==excludeId&&normalized.includes(normalizeText(c.nome)));
+ if(exact)return exact;
+ const numbered=normalized.match(/\bcamara(?: fria)?\s*(\d+)\b/);
+ if(numbered){
+  const sorted=[...chambers].sort((a,b)=>String(a.nome).localeCompare(String(b.nome),"pt-BR",{numeric:true}));
+  const candidate=sorted[Number(numbered[1])-1];
+  if(candidate&&candidate.id!==excludeId)return candidate;
+ }
+ return null;
+}
+function juninhoParseMovement(raw){
+ const q=normalizeText(raw);
+ let tipo=null;
+ if(/\b(transferir|transferencia|mover|passar para outra camara)\b/.test(q))tipo="transferencia";
+ else if(/\b(perda|perdi|estragou|descartar|descarte)\b/.test(q))tipo="perda";
+ else if(/\b(retirar|retire|tirar|tire|saida|baixar|consumir)\b/.test(q))tipo="saida";
+ else if(/\b(adicionar|adicione|entrada|colocar|coloque|recebi|receber|repor)\b/.test(q))tipo="entrada";
+ if(!tipo)return null;
+ const qtyMatch=q.match(/\b(\d+(?:[.,]\d+)?)\s*(kg|quilo(?:s)?|unidade(?:s)?|un|pacote(?:s)?|caixa(?:s)?)?\b/);
+ const quantidade=qtyMatch?Number(qtyMatch[1].replace(",",".")):NaN;
+ const produto=juninhoFindProduct(q);
+ const origem=tipo==="entrada"?null:juninhoFindChamber(q);
+ const destino=tipo==="entrada"||tipo==="transferencia"?juninhoFindChamber(q,tipo==="transferencia"?origem?.id:null):null;
+ return {tipo,quantidade,produto,origem,destino};
+}
+function juninhoShowMovementConfirmation(op){
+ juninhoPendingMovement=op;
+ const labels={entrada:"Entrada",saida:"Saída",perda:"Perda",transferencia:"Transferência"};
+ const details=[
+  labels[op.tipo]+": "+op.quantidade.toLocaleString("pt-BR")+" "+(op.produto.unidade_base||""),
+  "Produto: "+op.produto.nome,
+  op.origem?"Origem: "+op.origem.nome:null,
+  op.destino?"Destino: "+op.destino.nome:null
+ ].filter(Boolean).join("\n");
+ juninhoSay("Confira antes de confirmar:\n"+details+"\n\nPosso registrar essa movimentação?");
+ const actions=document.createElement("div");actions.className="juninho-msg bot";
+ const confirm=document.createElement("button");confirm.type="button";confirm.textContent="Confirmar movimentação";
+ const cancel=document.createElement("button");cancel.type="button";cancel.textContent="Cancelar";cancel.className="secondary";
+ confirm.style.marginRight="8px";confirm.onclick=()=>juninhoConfirmMovement(confirm,cancel);
+ cancel.onclick=()=>{juninhoPendingMovement=null;actions.remove();juninhoSay("Movimentação cancelada. Não alterei o estoque.");};
+ actions.append(confirm,cancel);juninhoMessages.appendChild(actions);juninhoMessages.scrollTop=juninhoMessages.scrollHeight;
+}
+async function juninhoConfirmMovement(confirmButton,cancelButton){
+ const op=juninhoPendingMovement;if(!op)return;
+ confirmButton.disabled=true;cancelButton.disabled=true;confirmButton.textContent="Registrando…";
+ const payload={produto_id:op.produto.id,tipo:op.tipo,quantidade:op.quantidade,origem_id:op.origem?.id||null,destino_id:op.destino?.id||null,observacao:"Movimentação solicitada ao Juninho"};
+ const {error}=await client.from("movimentacoes").insert(payload);
+ juninhoPendingMovement=null;
+ if(error){juninhoSay("Não consegui registrar. O banco recusou a movimentação ou houve um erro: "+error.message+". O estoque não deve ser considerado alterado.");confirmButton.textContent="Não registrado";return;}
+ juninhoSay("Movimentação registrada! Vou atualizar os saldos.");
+ try{await loadAll();const {data}=await client.from("estoque").select("quantidade").eq("produto_id",op.produto.id);const total=(data||[]).reduce((sum,row)=>sum+Number(row.quantidade||0),0);juninhoSay("Saldo total atualizado de "+op.produto.nome+": "+total.toLocaleString("pt-BR",{maximumFractionDigits:3})+" "+(op.produto.unidade_base||"")+".");}
+ catch(e){juninhoSay("A movimentação foi registrada, mas não consegui atualizar a tela agora. Atualize o estoque pelo botão Atualizar.");}
+}
 async function juninhoReply(raw){
  const q=normalizeText(raw);
  if(!q)return;
- if(/\b(oi|ola|bom dia|boa tarde|boa noite)\b/.test(q)){juninhoSay("Olá! 😊 Pode me perguntar sobre um produto ou o saldo de uma câmara.");return;}
- if(/\b(ajuda|o que voce faz|como funciona)\b/.test(q)){juninhoSay("Nesta primeira versão eu consulto produtos e quantidades cadastradas. Os lançamentos de entrada, saída, perda e transferência ainda estão sendo preparados com validação e confirmação para proteger o estoque.");return;}
- const product=products.find(p=>{const n=normalizeText(p.nome);return n&&q.includes(n);});
+ if(/\b(oi|ola|bom dia|boa tarde|boa noite)\b/.test(q)){juninhoSay("Olá! 😊 Posso consultar saldos ou preparar uma entrada, saída, perda ou transferência. Sempre vou pedir sua confirmação antes de registrar.");return;}
+ if(/\b(ajuda|o que voce faz|como funciona)\b/.test(q)){juninhoSay("Posso consultar produtos e saldos e preparar movimentações. Exemplos: “adicionar 3 kg de acém na câmara fria 1”, “retirar 2 kg de acém da câmara fria 1”, “registrar perda de 1 kg de acém na câmara fria 1” ou “transferir 3 kg de acém da câmara fria 1 para câmara fria 2”. Vou pedir confirmação antes de gravar. As permissões do seu usuário continuam valendo.");return;}
+ if(juninhoPendingMovement){juninhoSay("Você já tem uma movimentação aguardando confirmação. Confirme ou cancele antes de preparar outra.");return;}
+ const op=juninhoParseMovement(raw);
+ if(op){
+  if(!Number.isFinite(op.quantidade)||op.quantidade<=0){juninhoSay("Qual quantidade devo considerar? Informe um número maior que zero, por exemplo: “adicionar 3 kg de acém na câmara fria 1”.");return;}
+  if(!op.produto){juninhoSay("Não identifiquei o produto. Escreva o nome exatamente como aparece no cadastro.");return;}
+  if(op.tipo!=="entrada"&&!op.origem){juninhoSay("Não identifiquei a câmara de origem. Informe o nome da câmara, por exemplo: câmara fria 1.");return;}
+  if((op.tipo==="entrada"||op.tipo==="transferencia")&&!op.destino){juninhoSay("Não identifiquei a câmara de destino. Informe o nome, por exemplo: câmara fria 2.");return;}
+  if(op.tipo==="transferencia"&&op.origem.id===op.destino.id){juninhoSay("A câmara de origem e a de destino precisam ser diferentes.");return;}
+  juninhoShowMovementConfirmation(op);return;
+ }
+ const product=juninhoFindProduct(q);
  if(product){
   const {data,error}=await client.from("estoque").select("quantidade,camara_id").eq("produto_id",product.id);
   if(error){juninhoSay("Não consegui consultar o saldo agora: "+error.message);return;}
   const balances=(data||[]).map(x=>{const c=chambers.find(c=>Number(c.id)===Number(x.camara_id));return (c?.nome||"Câmara não identificada")+": "+Number(x.quantidade).toLocaleString("pt-BR",{maximumFractionDigits:3})+" "+(product.unidade_base||"");});
-  const total=(data||[]).reduce((s,x)=>s+Number(x.quantidade||0),0);
+  const total=(data||[]).reduce((sum,x)=>sum+Number(x.quantidade||0),0);
   juninhoSay(product.nome+"\n"+(balances.length?balances.join("\n"):"Não encontrei saldo registrado.")+"\nTotal: "+total.toLocaleString("pt-BR",{maximumFractionDigits:3})+" "+(product.unidade_base||""));
   return;
  }
- if(/\b(produtos|cadastrados|lista)\b/.test(q)){
-  juninhoSay("Encontrei "+products.length+" produtos ativos cadastrados. Para consultar um saldo, escreva o nome do produto, por exemplo: “quanto tem de alcatra?”");
-  return;
- }
- juninhoSay("Ainda não identifiquei o produto. Tente escrever o nome exatamente como aparece no cadastro. Por enquanto, faço consultas; não altero o estoque sem uma etapa segura de confirmação.");
+ if(/\b(produtos|cadastrados|lista)\b/.test(q)){juninhoSay("Encontrei "+products.length+" produtos ativos cadastrados. Para consultar um saldo, escreva o nome do produto.");return;}
+ juninhoSay("Ainda não entendi. Você pode perguntar o saldo ou pedir uma entrada, saída, perda ou transferência. Digite “ajuda” para ver exemplos.");
 }
 $("juninhoForm").onsubmit=async e=>{e.preventDefault();const v=$("juninhoInput").value.trim();if(!v)return;$("juninhoInput").value="";juninhoSay(v,"user");try{await juninhoReply(v);}catch(err){juninhoSay("Ocorreu um erro na consulta: "+(err.message||"tente novamente."));}};
 $("juninhoVoice").onclick=()=>{
