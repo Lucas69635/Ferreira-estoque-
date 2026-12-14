@@ -44,6 +44,21 @@ th{position:sticky;top:0}
 @media(max-width:650px){.brand-mark{width:48px;height:48px;border-radius:14px;font-size:25px}.tabs{top:4px}.stat{min-height:78px}}
 
 @media print{header,.tabs,#loginPanel,#notice,#refreshBtn,#reportBtn,.actions button{display:none!important}body{background:#fff}.panel{box-shadow:none;border:0}}
+
+/* Juninho */
+.juninho-launch{position:fixed;right:18px;bottom:18px;z-index:900;border:0;border-radius:999px;background:#075b32;color:#fff;padding:14px 18px;font-weight:800;box-shadow:0 5px 22px #0003;cursor:pointer}
+.juninho-panel{position:fixed;right:14px;bottom:78px;z-index:901;width:min(390px,calc(100vw - 28px));height:min(560px,calc(100vh - 110px));background:#fff;border:1px solid #d8e5dc;border-radius:18px;box-shadow:0 12px 40px #0003;display:flex;flex-direction:column;overflow:hidden}
+.juninho-head{background:#075b32;color:#fff;padding:14px 16px;display:flex;justify-content:space-between;align-items:center}
+.juninho-head small{display:block;opacity:.85;margin-top:3px}
+.juninho-messages{padding:14px;overflow:auto;flex:1;background:#f5f8f5;display:flex;flex-direction:column;gap:10px}
+.juninho-msg{max-width:88%;padding:10px 12px;border-radius:13px;white-space:pre-wrap;line-height:1.4;font-size:14px}
+.juninho-msg.bot{background:#fff;border:1px solid #e0e9e2;align-self:flex-start}
+.juninho-msg.user{background:#075b32;color:#fff;align-self:flex-end}
+.juninho-compose{display:flex;gap:7px;padding:10px;border-top:1px solid #e0e9e2;background:#fff}
+.juninho-compose input{min-width:0;flex:1;border:1px solid #ccd9cf;border-radius:10px;padding:11px}
+.juninho-compose button{border:0;border-radius:10px;padding:0 13px;background:#075b32;color:#fff;font-weight:700}
+.juninho-compose button.voice{background:#e8f2eb;color:#075b32}
+.juninho-panel.hidden{display:none}
 </style>
 </head>
 <body>
@@ -135,6 +150,13 @@ th{position:sticky;top:0}
 </section>
 <p class="muted">Sistema em evolução · Confira o estoque físico antes de considerar os saldos como oficiais.</p>
 <div id="scannerModal" class="panel hidden" style="position:fixed;z-index:1000;inset:10px;max-width:520px;margin:auto;max-height:90vh;overflow:auto;box-shadow:0 8px 40px #0005"><h2>Leitor de código de barras</h2><p class="muted">Aponte a câmera para o código do produto. Permita o acesso à câmera quando o celular perguntar.</p><div id="barcodeReader" style="width:100%"></div><button type="button" id="closeScannerBtn" class="secondary" style="margin-top:12px">Fechar leitor</button></div>
+
+<button id="juninhoLaunch" class="juninho-launch" type="button">🤖 Juninho</button>
+<section id="juninhoPanel" class="juninho-panel hidden" aria-label="Assistente Juninho">
+ <header class="juninho-head"><div><strong>🤖 Juninho</strong><small>Assistente do açougue · consulta de estoque</small></div><button id="juninhoClose" type="button" aria-label="Fechar" style="background:transparent;color:white;border:0;font-size:22px">×</button></header>
+ <div id="juninhoMessages" class="juninho-messages"><div class="juninho-msg bot">Oi! Sou o Juninho. 👋<br>Posso consultar produtos e saldos das câmaras. Experimente: “quanto tem de acém?”</div></div>
+ <form id="juninhoForm" class="juninho-compose"><input id="juninhoInput" autocomplete="off" placeholder="Pergunte ao Juninho..." aria-label="Mensagem para Juninho"><button id="juninhoVoice" class="voice" type="button" title="Falar">🎙️</button><button type="submit">Enviar</button></form>
+</section>
 </main>
 <script>
 const SUPABASE_URL = "https://hmfnouryuufjkgwzygpm.supabase.co";
@@ -273,6 +295,45 @@ $("saveMovementBtn").onclick=async()=>{
 };
 $("addChamberBtn").onclick=async()=>{const nome=$("chamberName").value.trim();if(!nome){message("Informe o nome da câmara.",true);return;}const {error}=await client.from("camaras").insert({nome,descricao:$("chamberDesc").value.trim()||null});if(error){message(error.message,true);return;}$("chamberName").value="";$("chamberDesc").value="";try{await loadAll();message("Câmara cadastrada.");}catch(e){message(e.message,true);}};
 $("movType").onchange();
+
+/* Assistente Juninho: consultas somente leitura nesta primeira etapa. */
+const juninhoPanel=$("juninhoPanel"),juninhoMessages=$("juninhoMessages");
+$("juninhoLaunch").onclick=()=>juninhoPanel.classList.toggle("hidden");
+$("juninhoClose").onclick=()=>juninhoPanel.classList.add("hidden");
+function juninhoSay(text,who="bot"){const d=document.createElement("div");d.className="juninho-msg "+who;d.textContent=text;juninhoMessages.appendChild(d);juninhoMessages.scrollTop=juninhoMessages.scrollHeight;}
+function normalizeText(s){return String(s||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().trim();}
+async function juninhoReply(raw){
+ const q=normalizeText(raw);
+ if(!q)return;
+ if(/\b(oi|ola|bom dia|boa tarde|boa noite)\b/.test(q)){juninhoSay("Olá! 😊 Pode me perguntar sobre um produto ou o saldo de uma câmara.");return;}
+ if(/\b(ajuda|o que voce faz|como funciona)\b/.test(q)){juninhoSay("Nesta primeira versão eu consulto produtos e quantidades cadastradas. Os lançamentos de entrada, saída, perda e transferência ainda estão sendo preparados com validação e confirmação para proteger o estoque.");return;}
+ const product=products.find(p=>{const n=normalizeText(p.nome);return n&&q.includes(n);});
+ if(product){
+  const {data,error}=await client.from("estoque").select("quantidade,camara_id").eq("produto_id",product.id);
+  if(error){juninhoSay("Não consegui consultar o saldo agora: "+error.message);return;}
+  const balances=(data||[]).map(x=>{const c=chambers.find(c=>Number(c.id)===Number(x.camara_id));return (c?.nome||"Câmara não identificada")+": "+Number(x.quantidade).toLocaleString("pt-BR",{maximumFractionDigits:3})+" "+(product.unidade_base||"");});
+  const total=(data||[]).reduce((s,x)=>s+Number(x.quantidade||0),0);
+  juninhoSay(product.nome+"\n"+(balances.length?balances.join("\n"):"Não encontrei saldo registrado.")+"\nTotal: "+total.toLocaleString("pt-BR",{maximumFractionDigits:3})+" "+(product.unidade_base||""));
+  return;
+ }
+ if(/\b(produtos|cadastrados|lista)\b/.test(q)){
+  juninhoSay("Encontrei "+products.length+" produtos ativos cadastrados. Para consultar um saldo, escreva o nome do produto, por exemplo: “quanto tem de alcatra?”");
+  return;
+ }
+ juninhoSay("Ainda não identifiquei o produto. Tente escrever o nome exatamente como aparece no cadastro. Por enquanto, faço consultas; não altero o estoque sem uma etapa segura de confirmação.");
+}
+$("juninhoForm").onsubmit=async e=>{e.preventDefault();const v=$("juninhoInput").value.trim();if(!v)return;$("juninhoInput").value="";juninhoSay(v,"user");try{await juninhoReply(v);}catch(err){juninhoSay("Ocorreu um erro na consulta: "+(err.message||"tente novamente."));}};
+$("juninhoVoice").onclick=()=>{
+ const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+ if(!SR){juninhoSay("Seu navegador não oferece reconhecimento de voz. Você pode digitar sua pergunta.");return;}
+ const rec=new SR();rec.lang="pt-BR";rec.interimResults=false;rec.maxAlternatives=1;
+ $("juninhoVoice").textContent="…";
+ rec.onresult=e=>{$("juninhoInput").value=e.results[0][0].transcript;};
+ rec.onerror=()=>juninhoSay("Não consegui entender o áudio. Confira a permissão do microfone e tente novamente.");
+ rec.onend=()=>{$("juninhoVoice").textContent="🎙️";};
+ rec.start();
+};
+
 checkSession().catch(e=>message(e.message,true));
 </script>
 </body>
