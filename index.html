@@ -380,7 +380,7 @@ $("juninhoLaunch").onclick=()=>{
   const banner=$("lowStockBanner");
   if(banner&&!banner.classList.contains("hidden")&&juninhoLastLowStockSpoken!==juninhoLowStockSignature){
    juninhoLastLowStockSpoken=juninhoLowStockSignature;
-   juninhoSay("Lucas, atenção: encontrei estoque baixo. "+banner.textContent.replace(/^⚠️ ATENÇÃO: /,"")+". Confira a quantidade física e programe a reposição.");
+   juninhoSay("Atenção: encontrei estoque baixo. "+banner.textContent.replace(/^⚠️ ATENÇÃO: /,"")+". Confira a quantidade física e programe a reposição.");
   }
  }
 };
