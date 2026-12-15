@@ -492,6 +492,23 @@ async function juninhoReply(raw){
   if(op.tipo==="transferencia"&&op.origem.id===op.destino.id){juninhoSay("A câmara de origem e a de destino precisam ser diferentes.");return;}
   juninhoShowMovementConfirmation(op);return;
  }
+ // Consulta geral: entende perguntas como "quanto tem de estoque?" sem exigir o nome de um produto.
+ if(/\\b(quanto tem|como esta|qual e|me mostra|mostra|consulta|consultar)\\b/.test(q) &&
+    /\\b(estoque|saldo)\\b/.test(q) &&
+    !juninhoFindProduct(q)){
+  const activeProducts=products.filter(p=>p.ativo!==false);
+  const {data,error}=await client.from("estoque").select("produto_id,quantidade,camara_id");
+  if(error){juninhoSay("Não consegui consultar o estoque geral agora: "+error.message);return;}
+  const lines=activeProducts.map(p=>{
+   const rows=(data||[]).filter(x=>Number(x.produto_id)===Number(p.id));
+   const total=rows.reduce((sum,x)=>sum+Number(x.quantidade||0),0);
+   const unit=p.unidade_base||"unidade";
+   return p.nome+": "+total.toLocaleString("pt-BR",{maximumFractionDigits:3})+" "+unit;
+  });
+  const totalItens=(data||[]).reduce((sum,x)=>sum+Number(x.quantidade||0),0);
+  juninhoSay("Resumo geral do estoque ("+activeProducts.length+" produtos):\\n"+(lines.length?lines.join("\\n"):"Nenhum produto ativo cadastrado.")+"\\nTotal somado: "+totalItens.toLocaleString("pt-BR",{maximumFractionDigits:3})+" (unidades de medidas diferentes; confira cada produto separadamente).");
+  return;
+ }
  const product=juninhoFindProduct(q);
  if(product){
   const {data,error}=await client.from("estoque").select("quantidade,camara_id").eq("produto_id",product.id);
