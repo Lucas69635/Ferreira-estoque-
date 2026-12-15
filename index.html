@@ -355,7 +355,7 @@ function juninhoSay(text,who="bot"){const d=document.createElement("div");d.clas
 function normalizeText(s){return String(s||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().trim();}
 let juninhoPendingMovement=null;
 function juninhoFindProduct(q){
- const text=normalizeText(q);
+ const text=normalizeText(q).replace(/\\bmassa de peito\\b/g,"maca de peito");
  const exact=products.find(p=>{const n=normalizeText(p.nome);return n&&text.includes(n);});
  if(exact)return exact;
  // Aceita nome abreviado quando um termo relevante identifica apenas um produto.
@@ -452,7 +452,7 @@ async function juninhoReply(raw){
  if(/\b(oi|ola|bom dia|boa tarde|boa noite)\b/.test(q)){juninhoSay("Olá! 😊 Posso consultar saldos ou preparar uma entrada, saída, perda ou transferência. Sempre vou pedir sua confirmação antes de registrar.");return;}
  if(/\b(ajuda|o que voce faz|como funciona)\b/.test(q)){juninhoSay("Posso consultar produtos e saldos e preparar movimentações. Exemplos: “adicionar 3 kg de acém na câmara fria 1”, “retirar 2 kg de acém da câmara fria 1”, “registrar perda de 1 kg de acém na câmara fria 1” ou “transferir 3 kg de acém da câmara fria 1 para câmara fria 2”. Vou pedir confirmação antes de gravar. As permissões do seu usuário continuam valendo.");return;}
  if(juninhoPendingMovement){juninhoSay("Você já tem uma movimentação aguardando confirmação. Confirme ou cancele antes de preparar outra.");return;}
- const op=juninhoParseMovement(raw);
+ if(/\\b(produtos|cadastrados|lista|catalogo)\\b/.test(q)){\n  const activeProducts=products.filter(p=>p.ativo!==false).sort((a,b)=>String(a.nome).localeCompare(String(b.nome),"pt-BR"));\n  juninhoSay("Produtos ativos cadastrados ("+activeProducts.length+"):\\n"+(activeProducts.length?activeProducts.map((p,i)=>(i+1)+". "+p.nome+" ("+(p.unidade_base||"unidade")+")").join("\\n"):"Nenhum produto ativo cadastrado."));\n  return;\n }\n const op=juninhoParseMovement(raw);
  if(op){
   if(!Number.isFinite(op.quantidade)||op.quantidade<=0){juninhoSay("Qual quantidade devo considerar? Informe um número maior que zero, por exemplo: “adicionar 3 kg de acém na câmara fria 1”.");return;}
   if(!op.produto){juninhoSay("Não identifiquei o produto. Escreva o nome exatamente como aparece no cadastro.");return;}
