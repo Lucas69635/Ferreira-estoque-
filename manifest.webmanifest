@@ -1,0 +1,20 @@
+{
+  "id": "/",
+  "name": "Supermercado Ferreira - Controle de Estoque",
+  "short_name": "Ferreira Estoque",
+  "description": "Controle de estoque do açougue do Supermercado Ferreira",
+  "lang": "pt-BR",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f4f8f5",
+  "theme_color": "#075b32",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
