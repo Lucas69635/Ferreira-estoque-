@@ -505,8 +505,7 @@ async function juninhoReply(raw){
    const unit=p.unidade_base||"unidade";
    return p.nome+": "+total.toLocaleString("pt-BR",{maximumFractionDigits:3})+" "+unit;
   });
-  const totalItens=(data||[]).reduce((sum,x)=>sum+Number(x.quantidade||0),0);
-  juninhoSay("Resumo geral do estoque ("+activeProducts.length+" produtos):\n"+(lines.length?lines.join("\n"):"Nenhum produto ativo cadastrado.")+"\nTotal somado: "+totalItens.toLocaleString("pt-BR",{maximumFractionDigits:3})+" (unidades de medidas diferentes; confira cada produto separadamente).");
+  juninhoSay("Resumo geral do estoque ("+activeProducts.length+" produtos):\n"+(lines.length?lines.join("\n"):"Nenhum produto ativo cadastrado.")+"\nOs saldos estão separados por unidade de medida.");
   return;
  }
  const product=juninhoFindProduct(q);
