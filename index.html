@@ -385,14 +385,30 @@ async function juninhoConfirmMovement(confirmButton,cancelButton){
  const op=juninhoPendingMovement;if(!op)return;
  confirmButton.disabled=true;cancelButton.disabled=true;confirmButton.textContent="Registrando…";
  const payload={produto_id:op.produto.id,tipo:op.tipo,quantidade:op.quantidade,origem_id:op.origem?.id||null,destino_id:op.destino?.id||null,observacao:"Movimentação solicitada ao Juninho"};
- const check=await validateMovementBalance({produto_id:payload.produto_id,tipo:payload.tipo,quantidade:payload.quantidade,origem_id:payload.origem_id,destino_id:payload.destino_id});
- if(!check.ok){juninhoSay("Não registrei a movimentação. "+check.message);confirmButton.textContent="Saldo insuficiente";return;}
- const {error}=await client.from("movimentacoes").insert(payload);
- juninhoPendingMovement=null;
- if(error){juninhoSay("Não consegui registrar. O banco recusou a movimentação ou houve um erro: "+error.message+". O estoque não deve ser considerado alterado.");confirmButton.textContent="Não registrado";return;}
- juninhoSay("Movimentação registrada! Vou atualizar os saldos.");
- try{await loadAll();const {data}=await client.from("estoque").select("quantidade").eq("produto_id",op.produto.id);const total=(data||[]).reduce((sum,row)=>sum+Number(row.quantidade||0),0);juninhoSay("Saldo total atualizado de "+op.produto.nome+": "+total.toLocaleString("pt-BR",{maximumFractionDigits:3})+" "+(op.produto.unidade_base||"")+".");}
- catch(e){juninhoSay("A movimentação foi registrada, mas não consegui atualizar a tela agora. Atualize o estoque pelo botão Atualizar.");}
+ try{
+  const check=await validateMovementBalance({produto_id:payload.produto_id,tipo:payload.tipo,quantidade:payload.quantidade,origem_id:payload.origem_id,destino_id:payload.destino_id});
+  if(!check.ok){
+   juninhoPendingMovement=null;
+   juninhoSay("Não registrei a movimentação. "+check.message+" Você já pode enviar outro comando.");
+   confirmButton.textContent="Não registrado";cancelButton.disabled=false;cancelButton.textContent="Fechar";
+   cancelButton.onclick=()=>{cancelButton.parentElement?.remove();};
+   return;
+  }
+  const {error}=await client.from("movimentacoes").insert(payload);
+  juninhoPendingMovement=null;
+  if(error){
+   juninhoSay("Não consegui registrar. O banco recusou a movimentação ou houve um erro: "+error.message+". O estoque não deve ser considerado alterado.");
+   confirmButton.textContent="Não registrado";cancelButton.disabled=false;cancelButton.textContent="Fechar";
+   return;
+  }
+  juninhoSay("Movimentação registrada! Vou atualizar os saldos.");
+  try{await loadAll();const {data}=await client.from("estoque").select("quantidade").eq("produto_id",op.produto.id);const total=(data||[]).reduce((sum,row)=>sum+Number(row.quantidade||0),0);juninhoSay("Saldo total atualizado de "+op.produto.nome+": "+total.toLocaleString("pt-BR",{maximumFractionDigits:3})+" "+(op.produto.unidade_base||"")+".");}
+  catch(e){juninhoSay("A movimentação foi registrada, mas não consegui atualizar a tela agora. Atualize o estoque pelo botão Atualizar.");}
+ }catch(e){
+  juninhoPendingMovement=null;
+  juninhoSay("Não consegui concluir a conferência. Nenhuma movimentação foi enviada ao banco. Confira a conexão e tente novamente. Detalhe: "+(e?.message||e));
+  confirmButton.textContent="Não registrado";cancelButton.disabled=false;cancelButton.textContent="Fechar";
+ }
 }
 async function juninhoReply(raw){
  const q=normalizeText(raw);
