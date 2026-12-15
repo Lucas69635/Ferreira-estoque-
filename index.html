@@ -304,7 +304,22 @@ function juninhoSay(text,who="bot"){const d=document.createElement("div");d.clas
 function normalizeText(s){return String(s||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().trim();}
 let juninhoPendingMovement=null;
 function juninhoFindProduct(q){
- return products.find(p=>{const n=normalizeText(p.nome);return n&&q.includes(n);});
+ const text=normalizeText(q);
+ const exact=products.find(p=>{const n=normalizeText(p.nome);return n&&text.includes(n);});
+ if(exact)return exact;
+ // Aceita nome abreviado quando um termo relevante identifica apenas um produto.
+ // Se houver ambiguidade, não escolhe automaticamente.
+ const ignored=new Set(["quanto","tem","estoque","saldo","produto","adicionar","adicione","entrada","colocar","coloque","recebi","receber","repor","retirar","retire","tirar","tire","saida","baixar","consumir","perda","perdi","estragou","descartar","descarte","transferir","transferencia","mover","passar","para","outra","camara","fria","kg","quilo","quilos","unidade","unidades","un","pacote","pacotes","caixa","caixas","de","do","da","no","na","em","o","a","um","uma"]);
+ const terms=text.split(/[^a-z0-9]+/).filter(t=>t.length>=3&&!ignored.has(t)&&!/^\\d+$/.test(t));
+ const matches=products.map(p=>{
+  const name=normalizeText(p.nome);
+  const nameTerms=name.split(/[^a-z0-9]+/).filter(t=>t.length>=3);
+  const hits=terms.filter(t=>nameTerms.includes(t)||nameTerms.some(n=>n.startsWith(t)&&t.length>=4));
+  return {p,score:hits.length,matched:hits.length>0};
+ }).filter(x=>x.matched).sort((a,b)=>b.score-a.score);
+ if(!matches.length)return null;
+ if(matches.length>1&&matches[0].score===matches[1].score)return null;
+ return matches[0].p;
 }
 function juninhoFindChamber(q,excludeId=null){
  const normalized=normalizeText(q);
