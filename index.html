@@ -363,7 +363,11 @@ function juninhoSpeak(text){
  if(!clean)return;
  const utterance=new SpeechSynthesisUtterance(clean);utterance.lang="pt-BR";utterance.rate=0.96;utterance.pitch=1;
  const voices=window.speechSynthesis.getVoices();
- const voice=voices.find(v=>/^pt-BR$/i.test(v.lang))||voices.find(v=>/^pt/i.test(v.lang));if(voice)utterance.voice=voice;
+ const portuguese=voices.filter(v=>/^pt(-|_)/i.test(v.lang));
+ const male=portuguese.find(v=>/(male|mascul|homem|pt-br-x-.*male)/i.test(v.name));
+ const voice=male||portuguese.find(v=>/^pt-BR$/i.test(v.lang))||portuguese[0];
+ if(voice)utterance.voice=voice;
+ utterance.pitch=male?0.82:0.88;
  window.speechSynthesis.speak(utterance);
 }
 juninhoVoiceToggle.onclick=()=>{
