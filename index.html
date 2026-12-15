@@ -173,7 +173,7 @@ th{position:sticky;top:0}
 
 <button id="juninhoLaunch" class="juninho-launch" type="button">🤖 Juninho</button>
 <section id="juninhoPanel" class="juninho-panel hidden" aria-label="Assistente Juninho">
- <header class="juninho-head"><div><strong>🤖 Juninho</strong><small>Assistente do açougue · consultas e movimentações com confirmação</small></div><button id="juninhoClose" type="button" aria-label="Fechar" style="background:transparent;color:white;border:0;font-size:22px">×</button></header>
+ <header class="juninho-head"><div><strong>🤖 Juninho</strong><small>Assistente do açougue · consultas e movimentações com confirmação</small></div><div style="display:flex;gap:6px;align-items:center"><button id="juninhoVoiceToggle" type="button" aria-pressed="true" style="background:#ffffff20;color:white;border:1px solid #ffffff55;border-radius:9px;padding:7px 9px;font-size:12px">🔊 Voz ligada</button><button id="juninhoClose" type="button" aria-label="Fechar" style="background:transparent;color:white;border:0;font-size:22px">×</button></div></header>
  <div id="juninhoMessages" class="juninho-messages"><div class="juninho-msg bot">Oi! Sou o Juninho. 👋<br>Posso consultar saldos e preparar movimentações com sua confirmação. Experimente: “quanto tem de acém?”</div></div>
  <form id="juninhoForm" class="juninho-compose"><input id="juninhoInput" autocomplete="off" placeholder="Pergunte ao Juninho..." aria-label="Mensagem para Juninho"><button id="juninhoVoice" class="voice" type="button" title="Falar">🎙️</button><button type="submit">Enviar</button></form>
 </section>
@@ -351,7 +351,29 @@ $("movType").onchange();
 const juninhoPanel=$("juninhoPanel"),juninhoMessages=$("juninhoMessages");
 $("juninhoLaunch").onclick=()=>juninhoPanel.classList.toggle("hidden");
 $("juninhoClose").onclick=()=>juninhoPanel.classList.add("hidden");
-function juninhoSay(text,who="bot"){const d=document.createElement("div");d.className="juninho-msg "+who;d.textContent=text;juninhoMessages.appendChild(d);juninhoMessages.scrollTop=juninhoMessages.scrollHeight;}
+let juninhoVoiceEnabled=true;
+const juninhoVoiceToggle=$("juninhoVoiceToggle");
+function juninhoSpeak(text){
+ if(!juninhoVoiceEnabled)return;
+ if(!("speechSynthesis" in window)||!("SpeechSynthesisUtterance" in window)){
+  juninhoVoiceEnabled=false;juninhoVoiceToggle.textContent="🔇 Voz indisponível";juninhoVoiceToggle.setAttribute("aria-pressed","false");return;
+ }
+ window.speechSynthesis.cancel();
+ const clean=String(text).replace(/[🤖😊👋🎙️🔊🔇]/g,"").replace(/\s+/g," ").trim();
+ if(!clean)return;
+ const utterance=new SpeechSynthesisUtterance(clean);utterance.lang="pt-BR";utterance.rate=0.96;utterance.pitch=1;
+ const voices=window.speechSynthesis.getVoices();
+ const voice=voices.find(v=>/^pt-BR$/i.test(v.lang))||voices.find(v=>/^pt/i.test(v.lang));if(voice)utterance.voice=voice;
+ window.speechSynthesis.speak(utterance);
+}
+juninhoVoiceToggle.onclick=()=>{
+ juninhoVoiceEnabled=!juninhoVoiceEnabled;
+ juninhoVoiceToggle.textContent=juninhoVoiceEnabled?"🔊 Voz ligada":"🔇 Voz desligada";
+ juninhoVoiceToggle.setAttribute("aria-pressed",String(juninhoVoiceEnabled));
+ if(!juninhoVoiceEnabled&&"speechSynthesis" in window)window.speechSynthesis.cancel();
+ else if(juninhoVoiceEnabled)juninhoSpeak("Voz do Juninho ativada.");
+};
+function juninhoSay(text,who="bot"){const d=document.createElement("div");d.className="juninho-msg "+who;d.textContent=text;juninhoMessages.appendChild(d);juninhoMessages.scrollTop=juninhoMessages.scrollHeight;if(who==="bot")juninhoSpeak(text);}
 function normalizeText(s){return String(s||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().trim();}
 let juninhoPendingMovement=null;
 function juninhoFindProduct(q){
@@ -470,7 +492,6 @@ async function juninhoReply(raw){
   juninhoSay(product.nome+"\n"+(balances.length?balances.join("\n"):"Não encontrei saldo registrado.")+"\nTotal: "+total.toLocaleString("pt-BR",{maximumFractionDigits:3})+" "+(product.unidade_base||""));
   return;
  }
- if(/\b(produtos|cadastrados|lista)\b/.test(q)){juninhoSay("Encontrei "+products.length+" produtos ativos cadastrados. Para consultar um saldo, escreva o nome do produto.");return;}
  juninhoSay("Ainda não entendi. Você pode perguntar o saldo ou pedir uma entrada, saída, perda ou transferência. Digite “ajuda” para ver exemplos.");
 }
 $("juninhoForm").onsubmit=async e=>{e.preventDefault();const v=$("juninhoInput").value.trim();if(!v)return;$("juninhoInput").value="";juninhoSay(v,"user");try{await juninhoReply(v);}catch(err){juninhoSay("Ocorreu um erro na consulta: "+(err.message||"tente novamente."));}};
