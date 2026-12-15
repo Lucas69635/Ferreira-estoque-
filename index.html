@@ -347,7 +347,7 @@ $("saveMovementBtn").onclick=async()=>{
 $("addChamberBtn").onclick=async()=>{const nome=$("chamberName").value.trim();if(!nome){message("Informe o nome da câmara.",true);return;}const {error}=await client.from("camaras").insert({nome,descricao:$("chamberDesc").value.trim()||null});if(error){message(error.message,true);return;}$("chamberName").value="";$("chamberDesc").value="";try{await loadAll();message("Câmara cadastrada.");}catch(e){message(e.message,true);}};
 $("movType").onchange();
 
-/* Assistente Juninho: consultas somente leitura nesta primeira etapa. */
+/* Assistente Juninho: conversa simples e natural. Não corrige o jeito de falar do funcionário; tenta entender gírias, pronúncias e nomes aproximados. Só pergunta de novo quando faltar informação para evitar erro no estoque. */
 const juninhoPanel=$("juninhoPanel"),juninhoMessages=$("juninhoMessages");
 $("juninhoLaunch").onclick=()=>juninhoPanel.classList.toggle("hidden");
 $("juninhoClose").onclick=()=>juninhoPanel.classList.add("hidden");
@@ -435,7 +435,7 @@ function juninhoShowMovementConfirmation(op){
   op.origem?"Origem: "+op.origem.nome:null,
   op.destino?"Destino: "+op.destino.nome:null
  ].filter(Boolean).join("\n");
- juninhoSay("Confira antes de confirmar:\n"+details+"\n\nPosso registrar essa movimentação?");
+ juninhoSay("Beleza, entendi assim:\n"+details+"\n\nTá certo? Posso fazer essa movimentação?");
  const actions=document.createElement("div");actions.className="juninho-msg bot";
  const confirm=document.createElement("button");confirm.type="button";confirm.textContent="Confirmar movimentação";
  const cancel=document.createElement("button");cancel.type="button";cancel.textContent="Cancelar";cancel.className="secondary";
@@ -475,7 +475,7 @@ async function juninhoConfirmMovement(confirmButton,cancelButton){
 async function juninhoReply(raw){
  const q=normalizeText(raw);
  if(!q)return;
- if(/\b(oi|ola|bom dia|boa tarde|boa noite)\b/.test(q)){juninhoSay("Olá! 😊 Posso consultar saldos ou preparar uma entrada, saída, perda ou transferência. Sempre vou pedir sua confirmação antes de registrar.");return;}
+ if(/\b(oi|ola|bom dia|boa tarde|boa noite)\b/.test(q)){juninhoSay("Oi! Tudo certo? Pode falar do seu jeito. Eu consulto o estoque e preparo entrada, saída, perda e transferência. Antes de mexer no estoque, confirmo com você.");return;}
  if(/\b(ajuda|o que voce faz|como funciona)\b/.test(q)){juninhoSay("Posso consultar produtos e saldos e preparar movimentações. Exemplos: “adicionar 3 kg de acém na câmara fria 1”, “retirar 2 kg de acém da câmara fria 1”, “registrar perda de 1 kg de acém na câmara fria 1” ou “transferir 3 kg de acém da câmara fria 1 para câmara fria 2”. Vou pedir confirmação antes de gravar. As permissões do seu usuário continuam valendo.");return;}
  if(juninhoPendingMovement){juninhoSay("Você já tem uma movimentação aguardando confirmação. Confirme ou cancele antes de preparar outra.");return;}
  if(/\b(produtos|cadastrados|lista|catalogo)\b/.test(q)){
@@ -486,9 +486,9 @@ async function juninhoReply(raw){
  const op=juninhoParseMovement(raw);
  if(op){
   if(!Number.isFinite(op.quantidade)||op.quantidade<=0){juninhoSay("Qual quantidade devo considerar? Informe um número maior que zero, por exemplo: “adicionar 3 kg de acém na câmara fria 1”.");return;}
-  if(!op.produto){juninhoSay("Não identifiquei o produto. Escreva o nome exatamente como aparece no cadastro.");return;}
-  if(op.tipo!=="entrada"&&!op.origem){juninhoSay("Não identifiquei a câmara de origem. Informe o nome da câmara, por exemplo: câmara fria 1.");return;}
-  if((op.tipo==="entrada"||op.tipo==="transferencia")&&!op.destino){juninhoSay("Não identifiquei a câmara de destino. Informe o nome, por exemplo: câmara fria 2.");return;}
+  if(!op.produto){juninhoSay("Não achei qual produto você quis dizer. Pode me dar mais uma dica, falar o nome de outro jeito ou passar o código de barras?");return;}
+  if(op.tipo!=="entrada"&&!op.origem){juninhoSay("Só me fala de qual câmara vai sair, por exemplo: câmara fria 1.");return;}
+  if((op.tipo==="entrada"||op.tipo==="transferencia")&&!op.destino){juninhoSay("E pra qual câmara vai? Pode falar câmara fria 1 ou 2.");return;}
   if(op.tipo==="transferencia"&&op.origem.id===op.destino.id){juninhoSay("A câmara de origem e a de destino precisam ser diferentes.");return;}
   juninhoShowMovementConfirmation(op);return;
  }
@@ -501,7 +501,7 @@ async function juninhoReply(raw){
   juninhoSay(product.nome+"\n"+(balances.length?balances.join("\n"):"Não encontrei saldo registrado.")+"\nTotal: "+total.toLocaleString("pt-BR",{maximumFractionDigits:3})+" "+(product.unidade_base||""));
   return;
  }
- juninhoSay("Ainda não entendi. Você pode perguntar o saldo ou pedir uma entrada, saída, perda ou transferência. Digite “ajuda” para ver exemplos.");
+ juninhoSay("Não peguei direitinho. Fala de outro jeito que eu tento entender. Pode perguntar quanto tem no estoque ou pedir uma entrada, saída, perda ou transferência.");
 }
 $("juninhoForm").onsubmit=async e=>{e.preventDefault();const v=$("juninhoInput").value.trim();if(!v)return;$("juninhoInput").value="";juninhoSay(v,"user");try{await juninhoReply(v);}catch(err){juninhoSay("Ocorreu um erro na consulta: "+(err.message||"tente novamente."));}};
 $("juninhoVoice").onclick=()=>{
