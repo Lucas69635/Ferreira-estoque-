@@ -227,6 +227,19 @@ function startProductEdit(id){
  document.querySelector('[data-tab="products"]').click();message("Editando: "+p.nome+". A quantidade inicial não será alterada.");
 }
 function resetProductForm(){editingProductId=null;["prodName","prodBarcode","prodInitialQty"].forEach(id=>$(id).value="");$("prodMin").value="0";$("prodCategory").value="";$("prodInitialChamber").value="";$("addProductBtn").textContent="Salvar produto";$("cancelEditBtn").classList.add("hidden");}
+async function validateMovementBalance({produto_id,tipo,quantidade,origem_id,destino_id}){
+ if(!["saida","perda","transferencia"].includes(tipo))return {ok:true};
+ if(!origem_id)return {ok:false,message:"Selecione a câmara de origem."};
+ const {data,error}=await client.from("estoque").select("quantidade").eq("produto_id",produto_id).eq("camara_id",origem_id).maybeSingle();
+ if(error)return {ok:false,message:"Não consegui conferir o saldo antes de registrar: "+error.message};
+ const saldo=Number(data?.quantidade||0);
+ if(!data||saldo+1e-9<quantidade){
+  const p=products.find(x=>Number(x.id)===Number(produto_id));
+  const c=chambers.find(x=>Number(x.id)===Number(origem_id));
+  return {ok:false,message:"Saldo insuficiente de "+(p?.nome||"produto")+" em "+(c?.nome||"câmara")+". Disponível: "+saldo.toLocaleString("pt-BR",{maximumFractionDigits:3})+" "+(p?.unidade_base||"")+"; solicitado: "+quantidade.toLocaleString("pt-BR",{maximumFractionDigits:3})+"."};
+ }
+ return {ok:true};
+}
 async function loadStock(){
  let q=client.from("estoque").select("quantidade,produto_id,camara_id").order("produto_id");
  const filter=$("stockChamber").value;if(filter)q=q.eq("camara_id",filter);
@@ -289,6 +302,8 @@ $("saveMovementBtn").onclick=async()=>{
  if(!produto_id||!Number.isFinite(quantidade)||quantidade<=0){message("Escolha o produto e informe uma quantidade válida.",true);return;}
  const origem_id=$("movOrigin").value?Number($("movOrigin").value):null,destino_id=$("movDest").value?Number($("movDest").value):null;
  if((tipo==="entrada"&&!destino_id)||(["saida","perda"].includes(tipo)&&!origem_id)||(tipo==="transferencia"&&(!origem_id||!destino_id||origem_id===destino_id))){message("Confira a câmara de origem e/ou destino.",true);return;}
+ const check=await validateMovementBalance({produto_id,tipo,quantidade,origem_id,destino_id});
+ if(!check.ok){message(check.message,true);return;}
  const {error}=await client.from("movimentacoes").insert({produto_id,tipo,quantidade,origem_id,destino_id,observacao:$("movNote").value.trim()||null});
  if(error){message(error.message,true);return;}
  $("movQty").value="";$("movNote").value="";try{await loadAll();message("Movimentação registrada e estoque atualizado.");}catch(e){message(e.message,true);}
@@ -310,7 +325,7 @@ function juninhoFindProduct(q){
  // Aceita nome abreviado quando um termo relevante identifica apenas um produto.
  // Se houver ambiguidade, não escolhe automaticamente.
  const ignored=new Set(["quanto","tem","estoque","saldo","produto","adicionar","adicione","entrada","colocar","coloque","recebi","receber","repor","retirar","retire","tirar","tire","saida","baixar","consumir","perda","perdi","estragou","descartar","descarte","transferir","transferencia","mover","passar","para","outra","camara","fria","kg","quilo","quilos","unidade","unidades","un","pacote","pacotes","caixa","caixas","de","do","da","no","na","em","o","a","um","uma"]);
- const terms=text.split(/[^a-z0-9]+/).filter(t=>t.length>=3&&!ignored.has(t)&&!/^\\d+$/.test(t));
+ const terms=text.split(/[^a-z0-9]+/).filter(t=>t.length>=3&&!ignored.has(t)&&!/^\d+$/.test(t));
  const matches=products.map(p=>{
   const name=normalizeText(p.nome);
   const nameTerms=name.split(/[^a-z0-9]+/).filter(t=>t.length>=3);
@@ -370,6 +385,8 @@ async function juninhoConfirmMovement(confirmButton,cancelButton){
  const op=juninhoPendingMovement;if(!op)return;
  confirmButton.disabled=true;cancelButton.disabled=true;confirmButton.textContent="Registrando…";
  const payload={produto_id:op.produto.id,tipo:op.tipo,quantidade:op.quantidade,origem_id:op.origem?.id||null,destino_id:op.destino?.id||null,observacao:"Movimentação solicitada ao Juninho"};
+ const check=await validateMovementBalance({produto_id:payload.produto_id,tipo:payload.tipo,quantidade:payload.quantidade,origem_id:payload.origem_id,destino_id:payload.destino_id});
+ if(!check.ok){juninhoSay("Não registrei a movimentação. "+check.message);confirmButton.textContent="Saldo insuficiente";return;}
  const {error}=await client.from("movimentacoes").insert(payload);
  juninhoPendingMovement=null;
  if(error){juninhoSay("Não consegui registrar. O banco recusou a movimentação ou houve um erro: "+error.message+". O estoque não deve ser considerado alterado.");confirmButton.textContent="Não registrado";return;}
