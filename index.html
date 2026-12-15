@@ -406,7 +406,7 @@ async function juninhoConfirmMovement(confirmButton,cancelButton){
   catch(e){juninhoSay("A movimentação foi registrada, mas não consegui atualizar a tela agora. Atualize o estoque pelo botão Atualizar.");}
  }catch(e){
   juninhoPendingMovement=null;
-  juninhoSay("Não consegui concluir a conferência. Nenhuma movimentação foi enviada ao banco. Confira a conexão e tente novamente. Detalhe: "+(e?.message||e));
+  juninhoSay("Ocorreu um erro durante a operação. Não repita ainda: confira o histórico para confirmar se a movimentação foi registrada. Se não aparecer, tente novamente. Detalhe: "+(e?.message||e));
   confirmButton.textContent="Não registrado";cancelButton.disabled=false;cancelButton.textContent="Fechar";
  }
 }
