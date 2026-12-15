@@ -377,7 +377,7 @@ function juninhoSay(text,who="bot"){const d=document.createElement("div");d.clas
 function normalizeText(s){return String(s||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().trim();}
 let juninhoPendingMovement=null;
 function juninhoFindProduct(q){
- const text=normalizeText(q).replace(/\\bmassa de peito\\b/g,"maca de peito");
+ const text=normalizeText(q).replace(/\bmassa de peito\b/g,"maca de peito");
  const exact=products.find(p=>{const n=normalizeText(p.nome);return n&&text.includes(n);});
  if(exact)return exact;
  // Aceita nome abreviado quando um termo relevante identifica apenas um produto.
