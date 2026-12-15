@@ -15,6 +15,14 @@
 <style>
 :root{--green:#075b32;--green2:#0d8046;--lime:#b7ef45;--bg:#f2f6f2;--ink:#173326;--muted:#6b7c72;--line:#dce7de;--white:#fff;--red:#b42318;--shadow:0 10px 28px rgba(17,62,37,.08)}
 *{box-sizing:border-box}body{margin:0;background:linear-gradient(180deg,#eaf3ec 0,#f5f8f5 260px);color:var(--ink);font:15px system-ui,-apple-system,Segoe UI,Roboto,Arial;min-height:100vh}
+.header-actions{display:flex;align-items:center;gap:8px;position:relative;z-index:2}
+#settingsMenuBtn{width:44px;height:44px;padding:0;font-size:27px;line-height:1;border:1px solid #ffffff66;background:#ffffff18;color:#fff;border-radius:12px}
+.settings-menu{position:fixed;z-index:1200;top:78px;right:16px;width:min(290px,calc(100vw - 32px));background:#fff;border:1px solid #dce8df;border-radius:14px;box-shadow:0 12px 36px #001e1230;padding:8px}
+.settings-menu button{display:flex;align-items:center;justify-content:flex-start;width:100%;text-align:left;background:#fff;color:#183323;padding:12px;border-radius:9px;font-weight:650}
+.settings-menu button:hover{background:#edf5ef}
+.settings-menu .settings-caption{padding:8px 12px 5px;color:#637568;font-size:11px;font-weight:800;letter-spacing:.7px}
+.settings-backdrop{position:fixed;inset:0;z-index:1199;background:transparent}
+@media(max-width:650px){.header-actions{gap:5px}#settingsMenuBtn{width:42px;height:42px}}
 header{background:linear-gradient(120deg,#064626,#08743e 65%,#0d8046);color:#fff;padding:16px max(18px,calc((100% - 1120px)/2));display:flex;align-items:center;justify-content:space-between;gap:14px;box-shadow:0 5px 20px #063c2526;min-height:86px}
 .brand{display:flex;align-items:center;gap:13px}.brand img{width:56px;height:56px;border-radius:15px;object-fit:cover;box-shadow:0 3px 12px #001e1240}.brand h1{font-size:20px;line-height:1.15;margin:0;font-weight:800;letter-spacing:.2px}.brand small{display:block;color:#d9f0df;margin-top:5px;font-size:12px;letter-spacing:.25px}
 main{max-width:1120px;margin:26px auto;padding:0 16px}.panel{background:var(--white);border:1px solid #e0eae2;border-radius:18px;padding:20px;margin-bottom:17px;box-shadow:var(--shadow)}
@@ -65,7 +73,16 @@ th{position:sticky;top:0}
 </style>
 </head>
 <body>
-<header><div class="brand"><div class="brand-mark" aria-label="Ferreira">F</div><div><h1>Supermercado Ferreira</h1><small>CONTROLE DE ESTOQUE · AÇOUGUE</small></div></div><button id="logout" class="secondary hidden" style="width:auto">Sair</button></header>
+<header><div class="brand"><div class="brand-mark" aria-label="Ferreira">F</div><div><h1>Supermercado Ferreira</h1><small>CONTROLE DE ESTOQUE · AÇOUGUE</small></div></div><div class="header-actions"><button id="settingsMenuBtn" class="secondary hidden" type="button" aria-label="Configurações" aria-expanded="false">⋮</button><button id="logout" class="secondary hidden" style="width:auto">Sair</button></div></header>
+<div id="settingsBackdrop" class="settings-backdrop hidden"></div>
+<nav id="settingsMenu" class="settings-menu hidden" aria-label="Configurações">
+ <div class="settings-caption">CONFIGURAÇÕES DO AÇOUGUE</div>
+ <button type="button" data-settings-action="chambers">❄️ Câmaras frias</button>
+ <button type="button" data-settings-action="products">📦 Produtos e categorias</button>
+ <button type="button" data-settings-action="refresh">🔄 Atualizar dados</button>
+ <button type="button" data-settings-action="install">💻 Instalar no computador</button>
+ <button type="button" data-settings-action="logout">↪ Sair da conta</button>
+</nav>
 <main>
 <div id="notice" class="status hidden"></div>
 <section id="loginPanel" class="panel">
@@ -273,10 +290,26 @@ function printStockReport(){
 }
 async function checkSession(){
  const {data:{session}}=await client.auth.getSession();
- if(session){$("loginPanel").classList.add("hidden");$("appPanel").classList.remove("hidden");$("logout").classList.remove("hidden");await loadAll();}
+ if(session){$("loginPanel").classList.add("hidden");$("appPanel").classList.remove("hidden");$("logout").classList.remove("hidden");$("settingsMenuBtn").classList.remove("hidden");await loadAll();}
 }
-$("loginBtn").onclick=async()=>{hideMessage();const {error}=await client.auth.signInWithPassword({email:$("email").value.trim(),password:$("password").value});if(error){message(error.message,true);return;}$("loginPanel").classList.add("hidden");$("appPanel").classList.remove("hidden");$("logout").classList.remove("hidden");try{await loadAll();message("Acesso realizado!");}catch(e){message("Entrou, mas houve erro ao carregar os dados: "+e.message,true);}};
+$("loginBtn").onclick=async()=>{hideMessage();const {error}=await client.auth.signInWithPassword({email:$("email").value.trim(),password:$("password").value});if(error){message(error.message,true);return;}$("loginPanel").classList.add("hidden");$("appPanel").classList.remove("hidden");$("logout").classList.remove("hidden");$("settingsMenuBtn").classList.remove("hidden");try{await loadAll();message("Acesso realizado!");}catch(e){message("Entrou, mas houve erro ao carregar os dados: "+e.message,true);}};
 $("logout").onclick=async()=>{await client.auth.signOut();location.reload();};
+function closeSettingsMenu(){$("settingsMenu").classList.add("hidden");$("settingsBackdrop").classList.add("hidden");$("settingsMenuBtn").setAttribute("aria-expanded","false");}
+function openSettingsMenu(){ $("settingsMenu").classList.remove("hidden");$("settingsBackdrop").classList.remove("hidden");$("settingsMenuBtn").setAttribute("aria-expanded","true");}
+$("settingsMenuBtn").onclick=()=> $("settingsMenu").classList.contains("hidden")?openSettingsMenu():closeSettingsMenu();
+$("settingsBackdrop").onclick=closeSettingsMenu;
+document.querySelectorAll("[data-settings-action]").forEach(btn=>btn.onclick=async()=>{
+ const action=btn.dataset.settingsAction;closeSettingsMenu();
+ if(action==="chambers"||action==="products"){document.querySelector('[data-tab="'+action+'"]').click();return;}
+ if(action==="refresh"){try{await loadAll();message("Dados atualizados.");}catch(e){message(e.message,true);}return;}
+ if(action==="logout"){await client.auth.signOut();location.reload();return;}
+ if(action==="install"){
+  if(window.matchMedia("(display-mode: standalone)").matches){message("O aplicativo já está instalado neste aparelho.");return;}
+  if(deferredInstallPrompt){deferredInstallPrompt.prompt();const result=await deferredInstallPrompt.userChoice;deferredInstallPrompt=null;message(result.outcome==="accepted"?"Instalação iniciada.":"Instalação não realizada.");}
+  else message("No Chrome ou Edge, abra o menu do navegador e escolha “Instalar Supermercado Ferreira” ou “Instalar aplicativo”.");
+ }
+});
+
 $("scanProductBtn").onclick=()=>openScanner("product");
 $("scanMovementBtn").onclick=()=>openScanner("movement");
 $("closeScannerBtn").onclick=()=>closeScanner();
@@ -472,6 +505,7 @@ $("movBarcodeInput").addEventListener("keydown",e=>{
  if(found){$("movProduct").value=String(found.id);message("Produto identificado pelo leitor: "+found.nome);}
  else{message("Código não cadastrado. Cadastre o produto antes de movimentar o estoque.",true);}
 });
+let deferredInstallPrompt=null;window.addEventListener("beforeinstallprompt",event=>{event.preventDefault();deferredInstallPrompt=event;});
 if("serviceWorker" in navigator){
  window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(()=>{}));
 }
