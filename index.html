@@ -392,17 +392,24 @@ function juninhoSpeak(text){
  if(!("speechSynthesis" in window)||!("SpeechSynthesisUtterance" in window)){
   juninhoVoiceEnabled=false;juninhoVoiceToggle.textContent="🔇 Voz indisponível";juninhoVoiceToggle.setAttribute("aria-pressed","false");return;
  }
- window.speechSynthesis.cancel();
+ const synth=window.speechSynthesis;
+ synth.cancel();
  const clean=String(text).replace(/[🤖😊👋🎙️🔊🔇]/g,"").replace(/\s+/g," ").trim();
  if(!clean)return;
- const utterance=new SpeechSynthesisUtterance(clean);utterance.lang="pt-BR";utterance.rate=0.96;utterance.pitch=1;
- const voices=window.speechSynthesis.getVoices();
+ const utterance=new SpeechSynthesisUtterance(clean);
+ utterance.lang="pt-BR";
+ utterance.rate=0.92;
+ utterance.pitch=0.72;
+ const voices=synth.getVoices();
  const portuguese=voices.filter(v=>/^pt(-|_)/i.test(v.lang));
- const male=portuguese.find(v=>/(male|mascul|homem|pt-br-x-.*male)/i.test(v.name));
- const voice=male||portuguese.find(v=>/^pt-BR$/i.test(v.lang))||portuguese[0];
+ // Prioriza vozes masculinas identificáveis pelo nome; os nomes variam conforme Android/navegador.
+ const male=portuguese.find(v=>/(male|mascul|homem|antonio|antônio|daniel|felipe|joao|joão|paulo|ricardo|brasil.*male|male.*brasil)/i.test(v.name));
+ const brazilian=portuguese.find(v=>/^pt[-_]BR$/i.test(v.lang));
+ const voice=male||brazilian||portuguese[0];
  if(voice)utterance.voice=voice;
- utterance.pitch=male?0.82:0.88;
- window.speechSynthesis.speak(utterance);
+ // A voz padrão também fica mais grave quando o aparelho não informa uma voz masculina.
+ utterance.onend=()=>{};
+ synth.speak(utterance);
 }
 juninhoVoiceToggle.onclick=()=>{
  juninhoVoiceEnabled=!juninhoVoiceEnabled;
