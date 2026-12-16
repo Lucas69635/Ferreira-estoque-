@@ -459,7 +459,7 @@ function normalizeText(s){return String(s||"").normalize("NFD").replace(/[\u0300
 let juninhoPendingMovement=null;
 let juninhoAwaitingMovement=null;
 function juninhoFindProduct(q){
- const text=normalizeText(q).replace(/\b(massinha de peido|massinha de peito|massa de peido|massa de peito|massa de espelho)\b/g,"maca de peito");
+ const text=normalizeText(q).replace(/\b(massinha de peido|massinha de peito|massa de peido|massa de peito|massa de espelho|massa de peso|maca de peso)\b/g,"maca de peito");
  const exact=products.find(p=>{const n=normalizeText(p.nome);return n&&text.includes(n);});
  if(exact)return exact;
  // Aceita nome abreviado quando um termo relevante identifica apenas um produto.
@@ -477,9 +477,9 @@ function juninhoFindProduct(q){
  return matches[0].p;
 }
 function juninhoFindChamber(q,excludeId=null){
- const normalized=normalizeText(q);
- const exact=chambers.find(c=>c.id!==excludeId&&normalized.includes(normalizeText(c.nome)));
- if(exact)return exact;
+ const normalized=normalizeText(q).replace(/\b(cama|camera)\s+fria\b/g,"camara fria").replace(/\b(um|uma)\b/g,"1").replace(/\b(dois|duas)\b/g,"2").replace(/\b(uma|um)\s+fria\s*(\d+)\b/g,"camara fria $2");
+ const matches=chambers.filter(c=>c.id!==excludeId).map(c=>({c,index:normalized.indexOf(normalizeText(c.nome))})).filter(x=>x.index>=0).sort((a,b)=>a.index-b.index);
+ if(matches.length)return matches[0].c;
  const numbered=normalized.match(/\bcamara(?: fria)?\s*(\d+)\b/);
  if(numbered){
   const sorted=[...chambers].sort((a,b)=>String(a.nome).localeCompare(String(b.nome),"pt-BR",{numeric:true}));
@@ -561,13 +561,16 @@ async function juninhoReply(raw){
   const chamber=juninhoFindChamber(raw);
   if(!chamber){juninhoSay("Só preciso que você informe Câmara fria 1 ou Câmara fria 2.");return;}
   const op=juninhoAwaitingMovement;
-  if(!op.origem) op.origem=chamber;
+  if(op.tipo==="entrada"){op.destino=chamber;}
+  else if(!op.origem) op.origem=chamber;
   else if(op.tipo==="transferencia"&&!op.destino&&chamber.id!==op.origem.id) op.destino=chamber;
   else if(op.tipo==="transferencia"&&!op.destino){juninhoSay("A câmara de destino precisa ser diferente da origem. Qual é a outra câmara?");return;}
   if(op.tipo==="transferencia"&&!op.destino){juninhoSay("Certo. E para qual câmara vai?");return;}
   juninhoAwaitingMovement=null;
-  const check=await validateMovementBalance({produto_id:op.produto.id,tipo:op.tipo,quantidade:op.quantidade,origem_id:op.origem.id,destino_id:op.destino?.id||null});
-  if(!check.ok){juninhoSay("Não dá para fazer essa movimentação. "+check.message+" Não vou pedir confirmação nem alterar o estoque.");return;}
+  if(["saida","perda","transferencia"].includes(op.tipo)){
+   const check=await validateMovementBalance({produto_id:op.produto.id,tipo:op.tipo,quantidade:op.quantidade,origem_id:op.origem?.id||null,destino_id:op.destino?.id||null});
+   if(!check.ok){juninhoSay("Não dá para fazer essa movimentação. "+check.message+" Não vou pedir confirmação nem alterar o estoque.");return;}
+  }
   juninhoShowMovementConfirmation(op);return;
  }
  if(/\b(produtos|cadastrados|lista|catalogo)\b/.test(q)){
