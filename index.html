@@ -206,6 +206,16 @@ async function openScanner(target){
   await html5QrCode.start({facingMode:"environment"},{fps:12,qrbox:{width:280,height:150},formatsToSupport:[formats.EAN_13,formats.EAN_8,formats.UPC_A,formats.UPC_E,formats.CODE_128,formats.CODE_39,formats.ITF]},async decoded=>{
    const code=String(decoded||"").trim();await closeScanner();await handleScannedBarcode(code,scanTarget);
   },()=>{});
+  // Tenta acender automaticamente a lanterna assim que a câmera traseira iniciar.
+  try{
+   await html5QrCode.applyVideoConstraints({advanced:[{torch:true}]});
+   torchEnabled=true;
+   $("torchToggleBtn").textContent="🔦 Desligar lanterna";
+  }catch(torchError){
+   torchEnabled=false;
+   $("torchToggleBtn").textContent="🔦 Ligar lanterna";
+   message("A câmera abriu, mas este aparelho/navegador não permite acender a lanterna automaticamente. Se possível, use a lanterna do próprio celular.",true);
+  }
  }catch(e){await closeScanner();message("Não consegui abrir a câmera. Autorize o acesso à câmera nas permissões do navegador e tente novamente. "+(e.message||""),true);}
 }
 async function toggleScannerTorch(){if(!html5QrCode||!html5QrCode.isScanning){message("Inicie a câmera antes de ligar a lanterna.",true);return;}try{const next=!torchEnabled;await html5QrCode.applyVideoConstraints({advanced:[{torch:next}]});torchEnabled=next;$("torchToggleBtn").textContent=next?"🔦 Desligar lanterna":"🔦 Ligar lanterna";}catch(e){message("Este celular ou navegador não permite controlar a lanterna pelo leitor. Você pode usar a lanterna do próprio aparelho.",true);}}
