@@ -49,6 +49,14 @@ header #logout{position:relative;z-index:2}
 .tabs{position:sticky;top:8px;z-index:20;backdrop-filter:blur(12px);box-shadow:0 5px 18px #1733260b}
 button:focus-visible{outline:3px solid #b7ef45;outline-offset:2px}
 .table-wrap{background:#fff}
+.chamber-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px;margin:14px 0 18px}
+.chamber-card{display:flex;flex-direction:column;align-items:flex-start;gap:7px;text-align:left;width:100%;padding:16px;border:1px solid #cfe1d4;border-radius:15px;background:linear-gradient(145deg,#f3faf4,#e7f3e9);color:#075b32;cursor:pointer}
+.chamber-card strong{font-size:16px}.chamber-card small{color:#52675a;font-weight:500}
+.chamber-card span{font-size:12px;font-weight:750;color:#075b32}
+.chamber-card:active{transform:scale(.99)}
+.stock-view-title{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:14px 0}
+.stock-view-title h3{margin:0;font-size:17px;color:#075b32}
+
 th{position:sticky;top:0}
 #loginPanel{border-top:5px solid var(--lime)}
 #loginPanel:before{content:"FERREIRA · ESTOQUE";display:block;color:var(--green2);font-size:11px;font-weight:850;letter-spacing:1.6px;margin-bottom:9px}
@@ -112,6 +120,8 @@ th{position:sticky;top:0}
 
 <section id="tab-stock" class="panel tab">
 <div class="actions" style="justify-content:space-between;align-items:center"><h2>Estoque por câmara</h2><div class="actions"><button id="reportBtn" class="secondary" type="button">Imprimir relatório / PDF</button><button id="refreshBtn" class="secondary">Atualizar</button></div></div>
+<div id="chamberCards" class="chamber-cards" aria-label="Abrir estoque por câmara"></div>
+<div class="stock-view-title"><h3 id="stockViewTitle">Todos os produtos e câmaras</h3><button id="allChambersBtn" class="secondary hidden" type="button">Ver todas</button></div>
 <div class="field"><label for="stockChamber">Filtrar câmara</label><select id="stockChamber"><option value="">Todas as câmaras</option></select></div>
 <div class="table-wrap"><table><thead><tr><th>Produto</th><th>Câmara</th><th>Quantidade</th><th>Unidade</th><th>Alerta</th></tr></thead><tbody id="stockRows"><tr><td colspan="5">Carregando...</td></tr></tbody></table></div>
 </section>
@@ -231,6 +241,7 @@ async function loadAll(){
  
  $("productCount").textContent=products.length;$("chamberCount").textContent=chambers.length;$("stockCount").textContent=(st.data||[]).filter(x=>Number(x.quantidade)>0).length;
  setOptions("stockChamber",chambers,"Todas as câmaras",x=>x.nome);
+ renderChamberCards(st.data||[]);
  setOptions("movOrigin",chambers,"Selecione",x=>x.nome);setOptions("movDest",chambers,"Selecione",x=>x.nome);
  setOptions("prodInitialChamber",chambers,"Selecione a câmara",x=>x.nome);
  setOptions("movProduct",products,"Selecione um produto",x=>x.nome);
@@ -261,16 +272,37 @@ async function validateMovementBalance({produto_id,tipo,quantidade,origem_id,des
  }
  return {ok:true};
 }
+function renderChamberCards(stockRows=[]){
+ const host=$("chamberCards");
+ if(!host)return;
+ host.innerHTML=chambers.map(c=>{
+  const positive=(stockRows||[]).filter(r=>Number(r.camara_id)===Number(c.id)&&Number(r.quantidade)>0).length;
+  return `<button class="chamber-card" type="button" data-open-chamber="${c.id}"><strong>❄️ ${escapeHtml(c.nome)}</strong><small>${escapeHtml(c.descricao||"Ver todos os produtos armazenados nesta câmara")}</small><span>${positive} produto(s) com saldo · Abrir câmara →</span></button>`;
+ }).join("");
+ host.querySelectorAll("[data-open-chamber]").forEach(btn=>btn.onclick=()=>{
+  $("stockChamber").value=btn.dataset.openChamber;
+  loadStock().catch(e=>message(e.message,true));
+  $("tab-stock").scrollIntoView({behavior:"smooth",block:"start"});
+ });
+}
 async function loadStock(){
  let q=client.from("estoque").select("quantidade,produto_id,camara_id").order("produto_id");
  const filter=$("stockChamber").value;if(filter)q=q.eq("camara_id",filter);
  const {data,error}=await q;if(error)throw error;
  const rows=data||[];
- $("stockRows").innerHTML=rows.map(r=>{
-  const p=products.find(x=>x.id===r.produto_id),c=chambers.find(x=>x.id===r.camara_id);
-  const low=Number(p?.estoque_minimo||0)>0&&Number(r.quantidade)<=Number(p.estoque_minimo);
-  return `<tr><td>${escapeHtml(p?.nome||"Produto")}</td><td>${escapeHtml(c?.nome||"Câmara")}</td><td>${Number(r.quantidade).toLocaleString("pt-BR",{maximumFractionDigits:3})}</td><td>${escapeHtml(p?.unidade_base||"")}</td><td>${low?"ESTOQUE BAIXO":"Normal"}</td></tr>`;
- }).join("")||'<tr><td colspan="5">Nenhum saldo registrado ainda.</td></tr>';
+ const selected=filter?chambers.find(c=>Number(c.id)===Number(filter)):null;
+ $("stockViewTitle").textContent=selected?"Produtos da "+selected.nome:"Todos os produtos e câmaras";
+ $("allChambersBtn").classList.toggle("hidden",!selected);
+ const displayRows=selected?products.map(p=>{
+  const found=rows.find(r=>Number(r.produto_id)===Number(p.id));
+  return {produto_id:p.id,camara_id:selected.id,quantidade:Number(found?.quantidade||0)};
+ }):rows;
+ $("stockRows").innerHTML=displayRows.map(r=>{
+  const p=products.find(x=>Number(x.id)===Number(r.produto_id)),c=chambers.find(x=>Number(x.id)===Number(r.camara_id));
+  const qty=Number(r.quantidade||0);
+  const low=Number(p?.estoque_minimo||0)>0&&qty<=Number(p.estoque_minimo);
+  return `<tr><td>${escapeHtml(p?.nome||"Produto")}</td><td>${escapeHtml(c?.nome||"Câmara")}</td><td>${qty.toLocaleString("pt-BR",{maximumFractionDigits:3})}</td><td>${escapeHtml(p?.unidade_base||"")}</td><td>${low?"ESTOQUE BAIXO":"Normal"}</td></tr>`;
+ }).join("")||'<tr><td colspan="5">Nenhum produto cadastrado.</td></tr>';
 }
 async function loadHistory(){
  let q=client.from("movimentacoes").select("id,produto_id,tipo,quantidade,origem_id,destino_id,observacao,registrado_por,criado_em").order("criado_em",{ascending:false}).limit(Number($("historyLimit")?.value||50));
@@ -317,6 +349,10 @@ $("closeScannerBtn").onclick=()=>closeScanner();
 document.querySelectorAll("[data-tab]").forEach(b=>b.onclick=()=>{document.querySelectorAll("[data-tab]").forEach(x=>x.classList.toggle("active",x===b));document.querySelectorAll(".tab").forEach(x=>x.classList.add("hidden"));$("tab-"+b.dataset.tab).classList.remove("hidden");});
 $("refreshBtn").onclick=async()=>{try{await loadAll();message("Estoque atualizado.");}catch(e){message(e.message,true);}};
 $("stockChamber").onchange=()=>loadStock().catch(e=>message(e.message,true));
+$("allChambersBtn").onclick=()=>{
+ $("stockChamber").value="";
+ loadStock().catch(e=>message(e.message,true));
+};
 $("addProductBtn").onclick=async()=>{
  const wasEditing=!!editingProductId;
  const nome=$("prodName").value.trim(),codigo_barras=$("prodBarcode").value.trim()||null,unidade_base=$("prodUnit").value,estoque_minimo=Number($("prodMin").value||0),categoria_id=$("prodCategory").value?Number($("prodCategory").value):null,camara_padrao_id=$("prodInitialChamber").value?Number($("prodInitialChamber").value):null;
