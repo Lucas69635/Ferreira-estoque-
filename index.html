@@ -304,16 +304,16 @@ async function loadStock(){
  const selected=filter?chambers.find(c=>Number(c.id)===Number(filter)):null;
  $("stockViewTitle").textContent=selected?"Produtos da "+selected.nome:"Todos os produtos e câmaras";
  $("allChambersBtn").classList.toggle("hidden",!selected);
- const displayRows=selected?products.map(p=>{
+ const displayRows=(selected?products.map(p=>{
   const found=rows.find(r=>Number(r.produto_id)===Number(p.id));
   return {produto_id:p.id,camara_id:selected.id,quantidade:Number(found?.quantidade||0)};
- }):rows;
+ }):rows).filter(r=>Number(r.quantidade)>0);
  $("stockRows").innerHTML=displayRows.map(r=>{
   const p=products.find(x=>Number(x.id)===Number(r.produto_id)),c=chambers.find(x=>Number(x.id)===Number(r.camara_id));
   const qty=Number(r.quantidade||0);
   const low=Number(p?.estoque_minimo||0)>0&&qty<=Number(p.estoque_minimo);
   return `<tr><td>${escapeHtml(p?.nome||"Produto")}</td><td>${escapeHtml(c?.nome||"Câmara")}</td><td>${qty.toLocaleString("pt-BR",{maximumFractionDigits:3})}</td><td>${escapeHtml(p?.unidade_base||"")}</td><td>${low?"ESTOQUE BAIXO":"Normal"}</td></tr>`;
- }).join("")||'<tr><td colspan="5">Nenhum produto cadastrado.</td></tr>';
+ }).join("")||'<tr><td colspan="5">Nenhum produto com saldo nesta visualização.</td></tr>';
 }
 async function loadHistory(){
  let q=client.from("movimentacoes").select("id,produto_id,tipo,quantidade,origem_id,destino_id,observacao,registrado_por,criado_em").order("criado_em",{ascending:false}).limit(Number($("historyLimit")?.value||50));
