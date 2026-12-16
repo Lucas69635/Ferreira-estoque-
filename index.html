@@ -179,7 +179,7 @@ th{position:sticky;top:0}
 </section>
 </section>
 <p class="muted">Sistema em evolução · Confira o estoque físico antes de considerar os saldos como oficiais.</p>
-<div id="scannerModal" class="panel hidden" style="position:fixed;z-index:1000;inset:10px;max-width:520px;margin:auto;max-height:90vh;overflow:auto;box-shadow:0 8px 40px #0005"><h2>Leitor de código de barras</h2><p class="muted">Aponte a câmera para o código do produto. Permita o acesso à câmera quando o celular perguntar.</p><div id="barcodeReader" style="width:100%"></div><button type="button" id="closeScannerBtn" class="secondary" style="margin-top:12px">Fechar leitor</button></div>
+<div id="scannerModal" class="panel hidden" style="position:fixed;z-index:1000;inset:10px;max-width:520px;margin:auto;max-height:90vh;overflow:auto;box-shadow:0 8px 40px #0005"><h2>Leitor de código de barras</h2><p class="muted">Aponte a câmera para o código do produto. Permita o acesso à câmera quando o celular perguntar.</p><div id="barcodeReader" style="width:100%"></div><div class="actions" style="margin-top:10px"><button type="button" id="torchToggleBtn" class="secondary">🔦 Ligar lanterna</button><button type="button" id="closeScannerBtn" class="secondary" style="margin-top:0">Fechar leitor</button></div></div>
 
 <button id="juninhoLaunch" class="juninho-launch" type="button">🤖 Juninho</button>
 <section id="juninhoPanel" class="juninho-panel hidden" aria-label="Assistente Juninho">
@@ -196,10 +196,10 @@ let chambers=[], products=[], units=[], categories=[], employees=[], editingProd
 const $ = id => document.getElementById(id);
 function message(text,isError=false){const n=$("notice");n.textContent=text;n.className="status"+(isError?" error":"");n.classList.remove("hidden");}
 function hideMessage(){$("notice").classList.add("hidden")}
-let html5QrCode=null, scanTarget=null;
+let html5QrCode=null, scanTarget=null, torchEnabled=false;
 async function openScanner(target){
  if(!window.Html5Qrcode){message("Não foi possível carregar o leitor. Confira sua conexão com a internet.",true);return;}
- scanTarget=target;$("scannerModal").classList.remove("hidden");
+ scanTarget=target;torchEnabled=false;$("torchToggleBtn").textContent="🔦 Ligar lanterna";$("torchToggleBtn").disabled=false;$("scannerModal").classList.remove("hidden");
  try{
   html5QrCode=new Html5Qrcode("barcodeReader");
   const formats=window.Html5QrcodeSupportedFormats;
@@ -208,7 +208,7 @@ async function openScanner(target){
   },()=>{});
  }catch(e){await closeScanner();message("Não consegui abrir a câmera. Autorize o acesso à câmera nas permissões do navegador e tente novamente. "+(e.message||""),true);}
 }
-async function closeScanner(){if(html5QrCode){try{if(html5QrCode.isScanning)await html5QrCode.stop();await html5QrCode.clear();}catch(e){}html5QrCode=null;}$("barcodeReader").innerHTML="";$("scannerModal").classList.add("hidden");}
+async function toggleScannerTorch(){if(!html5QrCode||!html5QrCode.isScanning){message("Inicie a câmera antes de ligar a lanterna.",true);return;}try{const next=!torchEnabled;await html5QrCode.applyVideoConstraints({advanced:[{torch:next}]});torchEnabled=next;$("torchToggleBtn").textContent=next?"🔦 Desligar lanterna":"🔦 Ligar lanterna";}catch(e){message("Este celular ou navegador não permite controlar a lanterna pelo leitor. Você pode usar a lanterna do próprio aparelho.",true);}}\nasync function closeScanner(){torchEnabled=false;if(html5QrCode){try{if(html5QrCode.isScanning)await html5QrCode.stop();await html5QrCode.clear();}catch(e){}html5QrCode=null;}$("barcodeReader").innerHTML="";$("scannerModal").classList.add("hidden");}
 async function lookupPublicProduct(code){
  try{const r=await fetch("https://world.openfoodfacts.org/api/v2/product/"+encodeURIComponent(code)+".json");if(!r.ok)return null;const j=await r.json();if(j.status!==1||!j.product)return null;return j.product.product_name_pt||j.product.product_name||j.product.generic_name_pt||j.product.generic_name||null;}catch(e){return null;}
 }
@@ -345,7 +345,7 @@ document.querySelectorAll("[data-settings-action]").forEach(btn=>btn.onclick=asy
 
 $("scanProductBtn").onclick=()=>openScanner("product");
 $("scanMovementBtn").onclick=()=>openScanner("movement");
-$("closeScannerBtn").onclick=()=>closeScanner();
+$("closeScannerBtn").onclick=()=>closeScanner();\n$("torchToggleBtn").onclick=()=>toggleScannerTorch();
 document.querySelectorAll("[data-tab]").forEach(b=>b.onclick=()=>{document.querySelectorAll("[data-tab]").forEach(x=>x.classList.toggle("active",x===b));document.querySelectorAll(".tab").forEach(x=>x.classList.add("hidden"));$("tab-"+b.dataset.tab).classList.remove("hidden");});
 $("refreshBtn").onclick=async()=>{try{await loadAll();message("Estoque atualizado.");}catch(e){message(e.message,true);}};
 $("stockChamber").onchange=()=>loadStock().catch(e=>message(e.message,true));
@@ -357,6 +357,11 @@ $("addProductBtn").onclick=async()=>{
  const wasEditing=!!editingProductId;
  const nome=$("prodName").value.trim(),codigo_barras=$("prodBarcode").value.trim()||null,unidade_base=$("prodUnit").value,estoque_minimo=Number($("prodMin").value||0),categoria_id=$("prodCategory").value?Number($("prodCategory").value):null,camara_padrao_id=$("prodInitialChamber").value?Number($("prodInitialChamber").value):null;
  if(!nome){message("Informe o nome do produto.",true);return;}if(!Number.isFinite(estoque_minimo)||estoque_minimo<0){message("Informe um estoque mínimo válido.",true);return;}
+ const normalizedName=nome.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]+/g," ").trim();
+ const duplicateBarcode=products.find(p=>codigo_barras&&String(p.codigo_barras||"").trim()===codigo_barras&&Number(p.id)!==Number(editingProductId));
+ if(duplicateBarcode){message("Este código de barras já pertence ao produto: "+duplicateBarcode.nome+". Abra o produto existente para editar ou movimentar o estoque.",true);return;}
+ const similarName=products.find(p=>Number(p.id)!==Number(editingProductId)&&String(p.nome||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]+/g," ").trim()===normalizedName);
+ if(similarName&&!window.confirm("Já existe um produto com nome igual ou muito parecido: "+similarName.nome+". Deseja continuar e cadastrar outro produto?"))return;
  const payload={nome,codigo_barras,unidade_base,estoque_minimo,categoria_id,camara_padrao_id};
  let productId=editingProductId;
  const result=editingProductId?await client.from("produtos").update(payload).eq("id",editingProductId):await client.from("produtos").insert({...payload,ativo:true}).select("id").single();
