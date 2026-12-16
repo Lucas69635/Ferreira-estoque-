@@ -447,22 +447,39 @@ function juninhoSpeak(text){
  }
  const synth=window.speechSynthesis;
  synth.cancel();
- const clean=String(text).replace(/[🤖😊👋🎙️🔊🔇]/g,"").replace(/\s+/g," ").trim();
+ const clean=String(text).replace(/[🤖😊👋🎙️🔊🔇]/g,"").replace(/\\s+/g," ").trim();
  if(!clean)return;
- const utterance=new SpeechSynthesisUtterance(clean);
- utterance.lang="pt-BR";
- utterance.rate=0.92;
- utterance.pitch=0.72;
- const voices=synth.getVoices();
- const portuguese=voices.filter(v=>/^pt(-|_)/i.test(v.lang));
- // Prioriza vozes masculinas identificáveis pelo nome; os nomes variam conforme Android/navegador.
- const male=portuguese.find(v=>/(male|mascul|homem|antonio|antônio|daniel|felipe|joao|joão|paulo|ricardo|brasil.*male|male.*brasil)/i.test(v.name));
- const brazilian=portuguese.find(v=>/^pt[-_]BR$/i.test(v.lang));
- const voice=male||brazilian||portuguese[0];
- if(voice)utterance.voice=voice;
- // A voz padrão também fica mais grave quando o aparelho não informa uma voz masculina.
- utterance.onend=()=>{};
- synth.speak(utterance);
+ const speakWithAvailableVoice=()=>{
+  const voices=synth.getVoices();
+  const portuguese=voices.filter(v=>/^pt(-|_)/i.test(v.lang));
+  // Escolhe primeiro uma voz masculina identificável pelo nome, priorizando português brasileiro.
+  const malePattern=/(male|mascul|homem|antonio|antônio|daniel|felipe|joao|joão|paulo|ricardo|henrique|guilherme|mateus|matheus|rafael|thiago|bruno|carlos|andre|andré)/i;
+  const femalePattern=/(female|femin|mulher|female)/i;
+  const male=portuguese.find(v=>malePattern.test(v.name)&&!femalePattern.test(v.name));
+  const brazilian=portuguese.find(v=>/^pt[-_]BR$/i.test(v.lang));
+  const voice=male||brazilian||portuguese[0]||null;
+  const utterance=new SpeechSynthesisUtterance(clean);
+  utterance.lang="pt-BR";
+  utterance.rate=0.90;
+  // Tom mais grave como alternativa quando o aparelho não oferece identificação de voz masculina.
+  utterance.pitch=0.65;
+  if(voice)utterance.voice=voice;
+  synth.speak(utterance);
+ };
+ // No Android, a lista de vozes pode carregar alguns instantes depois da abertura do app.
+ const available=synth.getVoices();
+ if(available.length){speakWithAvailableVoice();}
+ else{
+  const onVoices=()=>{
+   synth.removeEventListener("voiceschanged",onVoices);
+   speakWithAvailableVoice();
+  };
+  synth.addEventListener("voiceschanged",onVoices);
+  setTimeout(()=>{
+   synth.removeEventListener("voiceschanged",onVoices);
+   if(!synth.speaking)speakWithAvailableVoice();
+  },900);
+ }
 }
 juninhoVoiceToggle.onclick=()=>{
  juninhoVoiceEnabled=!juninhoVoiceEnabled;
