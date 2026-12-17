@@ -113,7 +113,7 @@ th{position:sticky;top:0}
 </div>
 <div class="tabs">
 <button class="active" data-tab="stock">Estoque</button>
-<button data-tab="products">Produtos</button>
+<button data-tab="products">Cadastro</button>
 <button data-tab="movement">Movimentação</button>
 <button data-tab="chambers">Câmaras</button>
 <button data-tab="history">Histórico</button>
@@ -124,6 +124,7 @@ th{position:sticky;top:0}
 <div id="chamberCards" class="chamber-cards" aria-label="Abrir estoque por câmara"></div>
 <div class="stock-view-title"><h3 id="stockViewTitle">Todos os produtos e câmaras</h3><button id="allChambersBtn" class="secondary hidden" type="button">Ver todas</button></div>
 <div class="field"><label for="stockChamber">Filtrar câmara</label><select id="stockChamber"><option value="">Todas as câmaras</option></select></div>
+<div id="chamberEntryPanel" class="panel hidden" style="margin:14px 0;border:2px solid #198754"><h3>📦 Receber mercadoria nesta câmara</h3><p class="muted">Pesquise pelo nome ou leia o código de barras/QR Code. A entrada será registrada diretamente nesta câmara.</p><div class="field"><label for="chamberEntrySearch">Buscar produto</label><input id="chamberEntrySearch" list="chamberEntryOptions" placeholder="Digite o nome do produto..." autocomplete="off"><datalist id="chamberEntryOptions"></datalist><button id="chamberEntryScanBtn" class="secondary" type="button" style="margin-top:6px">📷 Ler código de barras / QR Code</button></div><div id="chamberEntryDetails" class="hidden"><p id="chamberEntryInfo" class="muted"></p><div class="field"><label for="chamberEntryQty">Quantidade que chegou</label><input id="chamberEntryQty" type="number" min="0.001" step="0.001" placeholder="Ex.: 25"></div><button id="chamberEntrySaveBtn" type="button">＋ Adicionar ao estoque desta câmara</button></div><p id="chamberEntryMissing" class="muted hidden">Produto ainda não cadastrado. Abra <strong>Cadastro</strong>, registre o produto e depois volte aqui para dar entrada.</p></div>
 <div class="table-wrap"><table><thead><tr><th>Produto</th><th>Câmara</th><th>Quantidade</th><th>Unidade</th><th>Alerta</th></tr></thead><tbody id="stockRows"><tr><td colspan="5">Carregando...</td></tr></tbody></table></div>
 </section>
 
@@ -194,7 +195,7 @@ th{position:sticky;top:0}
 const SUPABASE_URL = "https://hmfnouryuufjkgwzygpm.supabase.co";
 const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImhtZm5vdXJ5dXVmamtnd3p5Z3BtIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYzNDMxMDEsImV4cCI6MjExMTkxOTEwMX0.U2m8vq1bHRbZDYg60r_6lsnrCyYRWdbptB7vysiff_E";
 const client = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
-let chambers=[], products=[], units=[], categories=[], employees=[], editingProductId=null;
+let chambers=[], products=[], units=[], categories=[], employees=[], editingProductId=null, chamberEntryProductId=null;
 const $ = id => document.getElementById(id);
 function message(text,isError=false){const n=$("notice");n.textContent=text;n.className="status"+(isError?" error":"");n.classList.remove("hidden");}
 function hideMessage(){$("notice").classList.add("hidden")}
@@ -205,7 +206,7 @@ async function openScanner(target){
  try{
   html5QrCode=new Html5Qrcode("barcodeReader");
   const formats=window.Html5QrcodeSupportedFormats;
-  await html5QrCode.start({facingMode:"environment"},{fps:12,qrbox:{width:280,height:150},formatsToSupport:[formats.EAN_13,formats.EAN_8,formats.UPC_A,formats.UPC_E,formats.CODE_128,formats.CODE_39,formats.ITF]},async decoded=>{
+  await html5QrCode.start({facingMode:"environment"},{fps:12,qrbox:{width:280,height:150},formatsToSupport:[formats.EAN_13,formats.EAN_8,formats.UPC_A,formats.UPC_E,formats.CODE_128,formats.CODE_39,formats.ITF,formats.QR_CODE]},async decoded=>{
    const code=String(decoded||"").trim();await closeScanner();await handleScannedBarcode(code,scanTarget);
   },()=>{});
   // Tenta acender automaticamente a lanterna assim que a câmera traseira iniciar.
@@ -226,6 +227,12 @@ async function lookupPublicProduct(code){
  try{const r=await fetch("https://world.openfoodfacts.org/api/v2/product/"+encodeURIComponent(code)+".json");if(!r.ok)return null;const j=await r.json();if(j.status!==1||!j.product)return null;return j.product.product_name_pt||j.product.product_name||j.product.generic_name_pt||j.product.generic_name||null;}catch(e){return null;}
 }
 async function handleScannedBarcode(code,target){
+ if(target==="chamberEntry"){
+  const found=products.find(p=>String(p.codigo_barras||"").trim()===code);
+  if(found){$("chamberEntrySearch").value=found.nome;await selectChamberEntryProduct(found);message("Produto identificado: "+found.nome);}
+  else{$("chamberEntrySearch").value=code;$("chamberEntryMissing").classList.remove("hidden");$("chamberEntryDetails").classList.add("hidden");$("prodBarcode").value=code;message("Código não cadastrado. Faça o cadastro do produto antes de lançar a entrada.",true);}
+  return;
+ }
  if(target==="product"){
   $("prodBarcode").value=code;const found=products.find(p=>String(p.codigo_barras||"").trim()===code);
   if(found){$("prodName").value=found.nome;$("prodUnit").value=found.unidade_base||"kg";message("Produto já cadastrado: "+found.nome);return;}
@@ -294,6 +301,7 @@ function renderChamberCards(stockRows=[]){
  }).join("");
  host.querySelectorAll("[data-open-chamber]").forEach(btn=>btn.onclick=()=>{
   $("stockChamber").value=btn.dataset.openChamber;
+  chamberEntryProductId=null;$("chamberEntrySearch").value="";$("chamberEntryDetails").classList.add("hidden");$("chamberEntryMissing").classList.add("hidden");
   loadStock().catch(e=>message(e.message,true));
   $("tab-stock").scrollIntoView({behavior:"smooth",block:"start"});
  });
@@ -304,6 +312,7 @@ async function loadStock(){
  const {data,error}=await q;if(error)throw error;
  const rows=data||[];
  const selected=filter?chambers.find(c=>Number(c.id)===Number(filter)):null;
+ $("chamberEntryPanel").classList.toggle("hidden",!selected);
  $("stockViewTitle").textContent=selected?"Produtos da "+selected.nome:"Todos os produtos e câmaras";
  $("allChambersBtn").classList.toggle("hidden",!selected);
  const displayRows=(selected?products.map(p=>{
@@ -363,9 +372,9 @@ $("closeScannerBtn").onclick=()=>closeScanner();
 $("torchToggleBtn").onclick=()=>toggleScannerTorch();
 document.querySelectorAll("[data-tab]").forEach(b=>b.onclick=()=>{document.querySelectorAll("[data-tab]").forEach(x=>x.classList.toggle("active",x===b));document.querySelectorAll(".tab").forEach(x=>x.classList.add("hidden"));$("tab-"+b.dataset.tab).classList.remove("hidden");});
 $("refreshBtn").onclick=async()=>{try{await loadAll();message("Estoque atualizado.");}catch(e){message(e.message,true);}};
-$("stockChamber").onchange=()=>loadStock().catch(e=>message(e.message,true));
+$("stockChamber").onchange=()=>{chamberEntryProductId=null;$("chamberEntrySearch").value="";$("chamberEntryDetails").classList.add("hidden");$("chamberEntryMissing").classList.add("hidden");loadStock().catch(e=>message(e.message,true));};
 $("allChambersBtn").onclick=()=>{
- $("stockChamber").value="";
+ $("stockChamber").value="";chamberEntryProductId=null;
  loadStock().catch(e=>message(e.message,true));
 };
 $("addProductBtn").onclick=async()=>{
@@ -400,6 +409,38 @@ $("saveMovementBtn").onclick=async()=>{
  const {error}=await client.from("movimentacoes").insert({produto_id,tipo,quantidade,origem_id,destino_id,observacao:$("movNote").value.trim()||null});
  if(error){message(error.message,true);return;}
  $("movQty").value="";$("movNote").value="";try{await loadAll();message("Movimentação registrada e estoque atualizado.");}catch(e){message(e.message,true);}
+};
+async function selectChamberEntryProduct(product){
+ if(!product)return;
+ const chamberId=Number($("stockChamber").value);
+ if(!chamberId){message("Primeiro abra uma câmara fria.",true);return;}
+ chamberEntryProductId=Number(product.id);
+ const {data,error}=await client.from("estoque").select("quantidade").eq("produto_id",product.id).eq("camara_id",chamberId).maybeSingle();
+ if(error){message(error.message,true);return;}
+ const qty=Number(data?.quantidade||0),chamber=chambers.find(c=>Number(c.id)===chamberId);
+ $("chamberEntryInfo").textContent=product.nome+" · Unidade: "+(product.unidade_base||"—")+" · Saldo atual em "+(chamber?.nome||"câmara")+": "+qty.toLocaleString("pt-BR",{maximumFractionDigits:3});
+ $("chamberEntryDetails").classList.remove("hidden");$("chamberEntryMissing").classList.add("hidden");$("chamberEntryQty").value="";$("chamberEntryQty").focus();
+}
+$("chamberEntrySearch").oninput=()=>{
+ const term=$("chamberEntrySearch").value.trim().toLocaleLowerCase("pt-BR");
+ const matches=products.filter(p=>p.nome.toLocaleLowerCase("pt-BR").includes(term)).slice(0,30);
+ $("chamberEntryOptions").innerHTML=matches.map(p=>'<option value="'+escapeHtml(p.nome)+'"></option>').join("");
+};
+$("chamberEntrySearch").onchange=async()=>{
+ const term=$("chamberEntrySearch").value.trim().toLocaleLowerCase("pt-BR");
+ const found=products.find(p=>p.nome.trim().toLocaleLowerCase("pt-BR")===term);
+ if(found)await selectChamberEntryProduct(found);
+ else{$("chamberEntryDetails").classList.add("hidden");$("chamberEntryMissing").classList.toggle("hidden",!term);}
+};
+$("chamberEntryScanBtn").onclick=()=>openScanner("chamberEntry");
+$("chamberEntrySaveBtn").onclick=async()=>{
+ const produto_id=chamberEntryProductId, destino_id=Number($("stockChamber").value), quantidade=Number($("chamberEntryQty").value);
+ if(!produto_id||!destino_id||!Number.isFinite(quantidade)||quantidade<=0){message("Selecione um produto e informe uma quantidade válida.",true);return;}
+ const {error}=await client.from("movimentacoes").insert({produto_id,tipo:"entrada",quantidade,origem_id:null,destino_id,observacao:"Entrada registrada diretamente na câmara"});
+ if(error){message(error.message,true);return;}
+ $("chamberEntryQty").value="";
+ try{await loadAll();const p=products.find(x=>Number(x.id)===Number(produto_id));if(p)await selectChamberEntryProduct(p);message("Entrada registrada! O saldo da câmara foi atualizado.");}
+ catch(e){message(e.message,true);}
 };
 $("addChamberBtn").onclick=async()=>{const nome=$("chamberName").value.trim();if(!nome){message("Informe o nome da câmara.",true);return;}const {error}=await client.from("camaras").insert({nome,descricao:$("chamberDesc").value.trim()||null});if(error){message(error.message,true);return;}$("chamberName").value="";$("chamberDesc").value="";try{await loadAll();message("Câmara cadastrada.");}catch(e){message(e.message,true);}};
 $("movType").onchange();
