@@ -647,7 +647,7 @@ async function juninhoConfirmMovement(confirmButton,cancelButton){
    return;
   }
   juninhoSay("Movimentação registrada! Vou atualizar os saldos.");
-  try{await loadAll();const {data}=await client.from("estoque").select("quantidade").eq("produto_id",op.produto.id);const total=(data||[]).reduce((sum,row)=>sum+Number(row.quantidade||0),0);juninhoSay("Saldo total atualizado de "+op.produto.nome+": "+total.toLocaleString("pt-BR",{maximumFractionDigits:3})+" "+(op.produto.unidade_base||"")+".");}
+  try{await loadAll();const {data}=await client.from("estoque").select("quantidade").eq("produto_id",op.produto.id);const total=(data||[]).reduce((sum,row)=>sum+Number(row.quantidade||0),0);juninhoSay("✅ Atualização concluída! Saldo total atualizado de "+op.produto.nome+": "+total.toLocaleString("pt-BR",{maximumFractionDigits:3})+" "+(op.produto.unidade_base||"")+".");}
   catch(e){juninhoSay("A movimentação foi registrada, mas não consegui atualizar a tela agora. Atualize o estoque pelo botão Atualizar.");}
  }catch(e){
   juninhoPendingMovement=null;
