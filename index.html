@@ -432,8 +432,15 @@ $("chamberEntrySearch").oninput=()=>{
  host.classList.toggle("hidden",!matches.length);
  host.querySelectorAll("[data-entry-product]").forEach(btn=>btn.onclick=async()=>{
   const product=products.find(p=>Number(p.id)===Number(btn.dataset.entryProduct));
+  if(!product)return;
   $("chamberEntrySearch").value=product.nome;host.classList.add("hidden");await selectChamberEntryProduct(product);
  });
+ // No celular, ao digitar o nome completo, seleciona automaticamente o produto.
+ const exactMatch=products.find(p=>p.nome.trim().toLocaleLowerCase("pt-BR")===term);
+ if(exactMatch){
+  host.classList.add("hidden");
+  selectChamberEntryProduct(exactMatch).catch(e=>message(e.message,true));
+ }
 };
 $("chamberEntrySearch").onchange=async()=>{
  const term=$("chamberEntrySearch").value.trim().toLocaleLowerCase("pt-BR");
