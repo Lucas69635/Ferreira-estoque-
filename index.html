@@ -410,7 +410,7 @@ $("saveMovementBtn").onclick=async()=>{
  if(!check.ok){message(check.message,true);return;}
  const {error}=await client.from("movimentacoes").insert({produto_id,tipo,quantidade,origem_id,destino_id,observacao:$("movNote").value.trim()||null});
  if(error){message(error.message,true);return;}
- $("movQty").value="";$("movNote").value="";try{await loadAll();message("Movimentação registrada e estoque atualizado.");}catch(e){message(e.message,true);}
+ $("movQty").value="";$("movNote").value="";try{await loadAll();message("Atualização concluída! A movimentação foi registrada e o estoque atualizado.");}catch(e){message(e.message,true);}
 };
 async function selectChamberEntryProduct(product){
  if(!product)return;
@@ -464,7 +464,7 @@ $("chamberEntrySaveBtn").onclick=async()=>{
  const {error}=await client.from("movimentacoes").insert({produto_id,tipo:"entrada",quantidade,origem_id:null,destino_id,observacao:"Entrada registrada diretamente na câmara"});
  if(error){message(error.message,true);return;}
  $("chamberEntryQty").value="";
- try{await loadAll();const p=products.find(x=>Number(x.id)===Number(produto_id));if(p)await selectChamberEntryProduct(p);message("Entrada registrada! O saldo da câmara foi atualizado.");}
+ try{await loadAll();const p=products.find(x=>Number(x.id)===Number(produto_id));if(p)await selectChamberEntryProduct(p);message("Atualização concluída! O estoque foi atualizado com sucesso.");}
  catch(e){message(e.message,true);}
 };
 $("addChamberBtn").onclick=async()=>{const nome=$("chamberName").value.trim();if(!nome){message("Informe o nome da câmara.",true);return;}const {error}=await client.from("camaras").insert({nome,descricao:$("chamberDesc").value.trim()||null});if(error){message(error.message,true);return;}$("chamberName").value="";$("chamberDesc").value="";try{await loadAll();message("Câmara cadastrada.");}catch(e){message(e.message,true);}};
