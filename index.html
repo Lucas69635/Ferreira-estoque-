@@ -472,7 +472,7 @@ function juninhoSpeak(text){
   juninhoVoiceEnabled=false;juninhoVoiceToggle.textContent="🔇 Voz indisponível";juninhoVoiceToggle.setAttribute("aria-pressed","false");return;
  }
  const synth=window.speechSynthesis;synth.cancel();
- const clean=String(text).replace(/[🤖😊👋🎙️🔊🔇]/g,"").replace(/\\s+/g," ").trim();if(!clean)return;
+ const clean=String(text).replace(/[🤖😊👋🎙️🔊🔇]/g,"").replace(/\s+/g," ").trim();if(!clean)return;
  const voices=synth.getVoices();
  const voice=voices.find(v=>v.voiceURI===juninhoSelectedVoiceURI)||voices.find(v=>/^pt[-_]BR$/i.test(v.lang))||voices.find(v=>/^pt(-|_)/i.test(v.lang));
  const utterance=new SpeechSynthesisUtterance(clean);utterance.lang="pt-BR";utterance.rate=0.92;utterance.pitch=0.9;
