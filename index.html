@@ -124,7 +124,7 @@ th{position:sticky;top:0}
 <div id="chamberCards" class="chamber-cards" aria-label="Abrir estoque por câmara"></div>
 <div class="stock-view-title"><h3 id="stockViewTitle">Todos os produtos e câmaras</h3><button id="allChambersBtn" class="secondary hidden" type="button">Ver todas</button></div>
 <div class="field"><label for="stockChamber">Filtrar câmara</label><select id="stockChamber"><option value="">Todas as câmaras</option></select></div>
-<div id="chamberEntryPanel" class="panel hidden" style="margin:14px 0;border:2px solid #198754"><h3>📦 Receber mercadoria nesta câmara</h3><p class="muted">Pesquise pelo nome ou leia o código de barras/QR Code. A entrada será registrada diretamente nesta câmara.</p><div class="field"><label for="chamberEntrySearch">Buscar produto</label><input id="chamberEntrySearch" list="chamberEntryOptions" placeholder="Digite o nome do produto..." autocomplete="off"><datalist id="chamberEntryOptions"></datalist><button id="chamberEntryScanBtn" class="secondary" type="button" style="margin-top:6px">📷 Ler código de barras / QR Code</button></div><div id="chamberEntryDetails" class="hidden"><p id="chamberEntryInfo" class="muted"></p><div class="field"><label for="chamberEntryQty">Quantidade que chegou</label><input id="chamberEntryQty" type="number" min="0.001" step="0.001" placeholder="Ex.: 25"></div><button id="chamberEntrySaveBtn" type="button">＋ Adicionar ao estoque desta câmara</button></div><p id="chamberEntryMissing" class="muted hidden">Produto ainda não cadastrado. Abra <strong>Cadastro</strong>, registre o produto e depois volte aqui para dar entrada.</p></div>
+<div id="chamberEntryPanel" class="panel hidden" style="margin:14px 0;border:2px solid #198754"><h3>📦 Receber mercadoria nesta câmara</h3><p class="muted">Pesquise pelo nome ou leia o código de barras/QR Code. A entrada será registrada diretamente nesta câmara.</p><div class="field"><label for="chamberEntrySearch">Buscar produto</label><input id="chamberEntrySearch" placeholder="Digite o nome do produto..." autocomplete="off"><div id="chamberEntryResults" class="hidden" style="border:1px solid #cbd5e1;border-radius:8px;margin-top:6px;overflow:hidden"></div><button id="chamberEntryScanBtn" class="secondary" type="button" style="margin-top:6px">📷 Ler código de barras / QR Code</button></div><div id="chamberEntryDetails" class="hidden"><p id="chamberEntryInfo" class="muted"></p><div class="field"><label for="chamberEntryQty">Quantidade que chegou</label><div class="actions" style="align-items:center;gap:8px;flex-wrap:nowrap"><button id="chamberEntryMinus" type="button" class="secondary" style="min-width:48px;font-size:22px">−</button><input id="chamberEntryQty" type="number" min="0" step="0.001" value="0" style="text-align:center;max-width:150px"><button id="chamberEntryPlus" type="button" class="secondary" style="min-width:48px;font-size:22px">＋</button></div></div><button id="chamberEntrySaveBtn" type="button">＋ Adicionar ao estoque desta câmara</button></div><p id="chamberEntryMissing" class="muted hidden">Produto ainda não cadastrado. Abra <strong>Cadastro</strong>, registre o produto e depois volte aqui para dar entrada.</p></div>
 <div class="table-wrap"><table><thead><tr><th>Produto</th><th>Câmara</th><th>Quantidade</th><th>Unidade</th><th>Alerta</th></tr></thead><tbody id="stockRows"><tr><td colspan="5">Carregando...</td></tr></tbody></table></div>
 </section>
 
@@ -421,18 +421,33 @@ async function selectChamberEntryProduct(product){
  if(error){message(error.message,true);return;}
  const qty=Number(data?.quantidade||0),chamber=chambers.find(c=>Number(c.id)===chamberId);
  $("chamberEntryInfo").textContent=product.nome+" · Unidade: "+(product.unidade_base||"—")+" · Saldo atual em "+(chamber?.nome||"câmara")+": "+qty.toLocaleString("pt-BR",{maximumFractionDigits:3});
- $("chamberEntryDetails").classList.remove("hidden");$("chamberEntryMissing").classList.add("hidden");$("chamberEntryQty").value="";$("chamberEntryQty").focus();
+ $("chamberEntryDetails").classList.remove("hidden");$("chamberEntryMissing").classList.add("hidden");$("chamberEntryResults").classList.add("hidden");$("chamberEntryQty").value="0";$("chamberEntryQty").focus();
 }
 $("chamberEntrySearch").oninput=()=>{
  const term=$("chamberEntrySearch").value.trim().toLocaleLowerCase("pt-BR");
- const matches=products.filter(p=>p.nome.toLocaleLowerCase("pt-BR").includes(term)).slice(0,30);
- $("chamberEntryOptions").innerHTML=matches.map(p=>'<option value="'+escapeHtml(p.nome)+'"></option>').join("");
+ chamberEntryProductId=null;$("chamberEntryDetails").classList.add("hidden");$("chamberEntryMissing").classList.add("hidden");
+ const matches=term?products.filter(p=>p.nome.toLocaleLowerCase("pt-BR").includes(term)).slice(0,8):[];
+ const host=$("chamberEntryResults");
+ host.innerHTML=matches.map(p=>'<button type="button" data-entry-product="'+p.id+'" class="secondary" style="display:block;width:100%;text-align:left;border-radius:0;padding:12px">'+escapeHtml(p.nome)+' · '+escapeHtml(p.unidade_base||"")+'</button>').join("");
+ host.classList.toggle("hidden",!matches.length);
+ host.querySelectorAll("[data-entry-product]").forEach(btn=>btn.onclick=async()=>{
+  const product=products.find(p=>Number(p.id)===Number(btn.dataset.entryProduct));
+  $("chamberEntrySearch").value=product.nome;host.classList.add("hidden");await selectChamberEntryProduct(product);
+ });
 };
 $("chamberEntrySearch").onchange=async()=>{
  const term=$("chamberEntrySearch").value.trim().toLocaleLowerCase("pt-BR");
  const found=products.find(p=>p.nome.trim().toLocaleLowerCase("pt-BR")===term);
- if(found)await selectChamberEntryProduct(found);
- else{$("chamberEntryDetails").classList.add("hidden");$("chamberEntryMissing").classList.toggle("hidden",!term);}
+ if(found){$("chamberEntryResults").classList.add("hidden");await selectChamberEntryProduct(found);}
+ else if(term){$("chamberEntryDetails").classList.add("hidden");$("chamberEntryMissing").classList.remove("hidden");}
+};
+$("chamberEntryMinus").onclick=()=>{
+ const input=$("chamberEntryQty"),current=Number(input.value)||0;
+ input.value=Math.max(0,current-1).toString();
+};
+$("chamberEntryPlus").onclick=()=>{
+ const input=$("chamberEntryQty"),current=Number(input.value)||0;
+ input.value=(current+1).toString();
 };
 $("chamberEntryScanBtn").onclick=()=>openScanner("chamberEntry");
 $("chamberEntrySaveBtn").onclick=async()=>{
