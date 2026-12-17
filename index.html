@@ -230,7 +230,7 @@ async function handleScannedBarcode(code,target){
  if(target==="chamberEntry"){
   const found=products.find(p=>String(p.codigo_barras||"").trim()===code);
   if(found){$("chamberEntrySearch").value=found.nome;await selectChamberEntryProduct(found);message("Produto identificado: "+found.nome);}
-  else{$("chamberEntrySearch").value=code;$("chamberEntryMissing").classList.remove("hidden");$("chamberEntryDetails").classList.add("hidden");$("prodBarcode").value=code;message("Código não cadastrado. Faça o cadastro do produto antes de lançar a entrada.",true);}
+  else{$("chamberEntrySearch").value=code;$("chamberEntryMissing").classList.remove("hidden");$("chamberEntryDetails").classList.add("hidden");$("prodBarcode").value=code;document.querySelector('[data-tab="products"]').click();message("Código não cadastrado. O código foi levado para Cadastro; registre o produto e depois volte à câmara para dar entrada.",true);}
   return;
  }
  if(target==="product"){
@@ -247,6 +247,7 @@ async function handleScannedBarcode(code,target){
 function escapeHtml(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
 function setOptions(id,items,placeholder,labelFn){const el=$(id);el.innerHTML=`<option value="">${placeholder}</option>`+items.map(x=>`<option value="${x.id}">${escapeHtml(labelFn(x))}</option>`).join("");}
 async function loadAll(){
+ const previousChamber=$("stockChamber").value;
  const [c,p,st,u,cat,emp]=await Promise.all([
   client.from("camaras").select("*").eq("ativa",true).order("nome"),
   client.from("produtos").select("*").eq("ativo",true).order("nome"),
@@ -261,6 +262,7 @@ async function loadAll(){
  
  $("productCount").textContent=products.length;$("chamberCount").textContent=chambers.length;$("stockCount").textContent=(st.data||[]).filter(x=>Number(x.quantidade)>0).length;
  setOptions("stockChamber",chambers,"Todas as câmaras",x=>x.nome);
+ if(previousChamber&&chambers.some(x=>String(x.id)===String(previousChamber)))$("stockChamber").value=previousChamber;
  renderChamberCards(st.data||[]);
  setOptions("movOrigin",chambers,"Selecione",x=>x.nome);setOptions("movDest",chambers,"Selecione",x=>x.nome);
  setOptions("prodInitialChamber",chambers,"Selecione a câmara",x=>x.nome);
