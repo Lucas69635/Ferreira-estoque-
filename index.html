@@ -474,28 +474,32 @@ $("movType").onchange();
 const juninhoPanel=$("juninhoPanel"),juninhoMessages=$("juninhoMessages");
 let juninhoLowStockSignature="",juninhoLastLowStockSpoken="";
 function updateLowStockAlerts(rows){
- const low=(rows||[]).filter(row=>{
-  const p=products.find(x=>Number(x.id)===Number(row.produto_id));
-  return p&&Number(p.estoque_minimo||0)>0&&Number(row.quantidade||0)<=Number(p.estoque_minimo);
- }).map(row=>{
-  const p=products.find(x=>Number(x.id)===Number(row.produto_id));
-  const c=chambers.find(x=>Number(x.id)===Number(row.camara_id));
-  return {nome:p.nome,camara:c?.nome||"Câmara não identificada",quantidade:Number(row.quantidade||0),minimo:Number(p.estoque_minimo),unidade:p.unidade_base||"unidade"};
- });
- let banner=$("lowStockBanner");
- if(!banner){
-  banner=document.createElement("div");banner.id="lowStockBanner";
-  banner.style.cssText="padding:12px 14px;margin:10px 0 16px;border:1px solid #d97706;border-left:5px solid #d97706;border-radius:10px;background:#fff7ed;color:#7c2d12;font-weight:600";
-  const tab=$("tab-stock");tab.insertBefore(banner,tab.firstChild);
+  const totals=new Map();
+  (rows||[]).forEach(row=>{
+   const id=Number(row.produto_id);
+   totals.set(id,(totals.get(id)||0)+Number(row.quantidade||0));
+  });
+  const low=products.filter(p=>{
+   const minimo=Number(p.estoque_minimo||0);
+   return minimo>0&&(totals.get(Number(p.id))||0)<=minimo;
+  }).map(p=>{
+   const total=totals.get(Number(p.id))||0;
+   return {nome:p.nome,quantidade:total,minimo:Number(p.estoque_minimo),unidade:p.unidade_base||"unidade"};
+  });
+  let banner=$("lowStockBanner");
+  if(!banner){
+   banner=document.createElement("div");banner.id="lowStockBanner";
+   banner.style.cssText="padding:12px 14px;margin:10px 0 16px;border:1px solid #d97706;border-left:5px solid #d97706;border-radius:10px;background:#fff7ed;color:#7c2d12;font-weight:600";
+   const tab=$("tab-stock");tab.insertBefore(banner,tab.firstChild);
+  }
+  if(low.length){
+   banner.classList.remove("hidden");
+   banner.textContent="⚠️ ATENÇÃO: "+low.length+" alerta(s) de estoque baixo — "+low.map(x=>x.nome+": "+x.quantidade+" "+x.unidade+" no total; mínimo "+x.minimo).join(" | ");
+  }else{
+   banner.classList.add("hidden");banner.textContent="";
+  }
+  juninhoLowStockSignature=low.map(x=>[x.nome,x.quantidade,x.minimo].join(":")).join("|");
  }
- if(low.length){
-  banner.classList.remove("hidden");
-  banner.textContent="⚠️ ATENÇÃO: "+low.length+" alerta(s) de estoque baixo — "+low.map(x=>x.nome+" ("+x.camara+"): "+x.quantidade+" "+x.unidade+"; mínimo "+x.minimo).join(" | ");
- }else{
-  banner.classList.add("hidden");banner.textContent="";
- }
- juninhoLowStockSignature=low.map(x=>[x.nome,x.camara,x.quantidade,x.minimo].join(":")).join("|");
-}
 $("juninhoLaunch").onclick=()=>{
  juninhoPanel.classList.toggle("hidden");
  if(!juninhoPanel.classList.contains("hidden")){
