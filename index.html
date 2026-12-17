@@ -195,6 +195,11 @@ th{position:sticky;top:0}
 const SUPABASE_URL = "https://hmfnouryuufjkgwzygpm.supabase.co";
 const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImhtZm5vdXJ5dXVmamtnd3p5Z3BtIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYzNDMxMDEsImV4cCI6MjExMTkxOTEwMX0.U2m8vq1bHRbZDYg60r_6lsnrCyYRWdbptB7vysiff_E";
 const client = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+let realtimeChannel=null;
+let autoRefreshTimer=null;
+let autoRefreshBusy=false;
+let autoRefreshPending=false;
+let appSessionActive=false;
 let chambers=[], products=[], units=[], categories=[], employees=[], editingProductId=null, chamberEntryProductId=null;
 const $ = id => document.getElementById(id);
 function message(text,isError=false){const n=$("notice");n.textContent=text;n.className="status"+(isError?" error":"");n.classList.remove("hidden");}
@@ -246,6 +251,22 @@ async function handleScannedBarcode(code,target){
 }
 function escapeHtml(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
 function setOptions(id,items,placeholder,labelFn){const el=$(id);el.innerHTML=`<option value="">${placeholder}</option>`+items.map(x=>`<option value="${x.id}">${escapeHtml(labelFn(x))}</option>`).join("");}
+async function syncSharedData(){
+ if(!appSessionActive)return;
+ if(autoRefreshBusy){autoRefreshPending=true;return;}
+ autoRefreshBusy=true;
+ try{await loadAll();}catch(e){console.warn("Sincronização automática:",e?.message||e);}
+ finally{autoRefreshBusy=false;if(autoRefreshPending){autoRefreshPending=false;syncSharedData();}}
+}
+function startSharedSync(){
+ if(realtimeChannel){client.removeChannel(realtimeChannel);realtimeChannel=null;}
+ const tables=["estoque","movimentacoes","produtos","camaras","funcionarios","categorias","unidades"];
+ let channel=client.channel("ferreira-estoque-atualizacao");
+ tables.forEach(table=>{channel=channel.on("postgres_changes",{event:"*",schema:"public",table},()=>syncSharedData());});
+ realtimeChannel=channel.subscribe(status=>{if(status==="CHANNEL_ERROR"||status==="TIMED_OUT")console.warn("Realtime indisponível; a conferência periódica continuará ativa.");});
+ if(autoRefreshTimer)clearInterval(autoRefreshTimer);
+ autoRefreshTimer=setInterval(syncSharedData,25000);
+}
 async function loadAll(){
  const previousChamber=$("stockChamber").value;
  const [c,p,st,u,cat,emp]=await Promise.all([
@@ -347,10 +368,18 @@ function printStockReport(){
 }
 async function checkSession(){
  const {data:{session}}=await client.auth.getSession();
- if(session){$("loginPanel").classList.add("hidden");$("appPanel").classList.remove("hidden");$("logout").classList.remove("hidden");$("settingsMenuBtn").classList.remove("hidden");await loadAll();}
+ if(session){appSessionActive=true;$("loginPanel").classList.add("hidden");$("appPanel").classList.remove("hidden");$("logout").classList.remove("hidden");$("settingsMenuBtn").classList.remove("hidden");await loadAll();startSharedSync();}
 }
-$("loginBtn").onclick=async()=>{hideMessage();const {error}=await client.auth.signInWithPassword({email:$("email").value.trim(),password:$("password").value});if(error){message(error.message,true);return;}$("loginPanel").classList.add("hidden");$("appPanel").classList.remove("hidden");$("logout").classList.remove("hidden");$("settingsMenuBtn").classList.remove("hidden");try{await loadAll();message("Acesso realizado!");}catch(e){message("Entrou, mas houve erro ao carregar os dados: "+e.message,true);}};
-$("logout").onclick=async()=>{await client.auth.signOut();location.reload();};
+$("loginBtn").onclick=async()=>{
+ hideMessage();
+ const {error}=await client.auth.signInWithPassword({email:$("email").value.trim(),password:$("password").value});
+ if(error){message(error.message,true);return;}
+ appSessionActive=true;
+ $("loginPanel").classList.add("hidden");$("appPanel").classList.remove("hidden");$("logout").classList.remove("hidden");$("settingsMenuBtn").classList.remove("hidden");
+ try{await loadAll();startSharedSync();message("Acesso realizado! Atualização automática ativada.");}
+ catch(e){message("Entrou, mas houve erro ao carregar os dados: "+e.message,true);}
+};
+$("logout").onclick=async()=>{appSessionActive=false;if(autoRefreshTimer)clearInterval(autoRefreshTimer);if(realtimeChannel)await client.removeChannel(realtimeChannel);await client.auth.signOut();location.reload();};
 function closeSettingsMenu(){$("settingsMenu").classList.add("hidden");$("settingsBackdrop").classList.add("hidden");$("settingsMenuBtn").setAttribute("aria-expanded","false");}
 function openSettingsMenu(){ $("settingsMenu").classList.remove("hidden");$("settingsBackdrop").classList.remove("hidden");$("settingsMenuBtn").setAttribute("aria-expanded","true");}
 $("settingsMenuBtn").onclick=()=> $("settingsMenu").classList.contains("hidden")?openSettingsMenu():closeSettingsMenu();
