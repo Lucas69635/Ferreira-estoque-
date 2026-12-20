@@ -24,6 +24,7 @@
  function ref(){return window.crypto&&crypto.randomUUID?crypto.randomUUID():"offline-"+Date.now()+"-"+Math.random().toString(16).slice(2);}
  function jsonResponse(data,status){return new Response(data==null?null:JSON.stringify(data),{status:status||200,headers:{"Content-Type":"application/json; charset=utf-8"}});}
  async function queuePayload(payload){
+  window.FerreiraLastMovementQueued=true;
   const rows=Array.isArray(payload)?payload:[payload];
   for(const row of rows){if(!row.offline_ref)row.offline_ref=ref();row._ferreira_queued_at=new Date().toISOString();await put(QUEUE,row);}
   updateBanner();
@@ -69,6 +70,7 @@
    let bodyText=await req.clone().text(),payload;
    try{payload=JSON.parse(bodyText);}catch(e){return originalFetch(req);}
    if(!navigator.onLine){await queuePayload(payload);return jsonResponse(null,201);}
+   window.FerreiraLastMovementQueued=false;
    const rows=Array.isArray(payload)?payload:[payload];
    rows.forEach(function(row){if(!row.offline_ref)row.offline_ref=ref();});
    const modified=new Request(req,{body:JSON.stringify(Array.isArray(payload)?rows:rows[0])});
