@@ -170,7 +170,7 @@ th{position:sticky;top:0}
 <div class="grid">
 <div class="field"><label for="movType">Tipo</label><select id="movType"><option value="entrada">Entrada</option><option value="saida">Saída</option><option value="perda">Perda</option><option value="transferencia">Transferência</option></select></div>
 <div class="field"><label for="movProduct">Produto</label><select id="movProduct"></select><input id="movBarcodeInput" inputmode="numeric" autocomplete="off" placeholder="Ou passe o leitor físico aqui" aria-label="Leitor físico de código de barras"><button type="button" id="scanMovementBtn" class="secondary" style="margin-top:6px">📷 Ler produto pela câmera</button></div>
-<div class="field"><label for="movQty">Quantidade</label><input id="movQty" type="number" min="0.001" step="0.001" placeholder="Ex.: 12,5"></div>
+<div class="field"><label for="movQty">Quantidade</label><input id="movQty" type="text" inputmode="decimal" autocomplete="off" placeholder="Ex.: 12,5" aria-describedby="movQtyHelp"><small id="movQtyHelp" class="muted">Use vírgula ou ponto para casas decimais.</small></div>
 <div class="field" id="originField"><label for="movOrigin">Câmara de origem</label><select id="movOrigin"></select></div>
 <div class="field" id="destField"><label for="movDest">Câmara de destino</label><select id="movDest"></select></div>
 <div class="field" style="grid-column:1/-1"><label for="movNote">Observação (opcional)</label><input id="movNote" placeholder="Ex.: recebimento da nota fiscal"></div>
@@ -465,8 +465,11 @@ $("historyType").onchange=()=>loadHistory();$("historyLimit").onchange=()=>loadH
 
 $("movType").onchange=()=>{const t=$("movType").value;$("originField").classList.toggle("hidden",t==="entrada");$("destField").classList.toggle("hidden",t==="saida"||t==="perda");};
 $("saveMovementBtn").onclick=async()=>{
- const tipo=$("movType").value,produto_id=Number($("movProduct").value),quantidade=Number($("movQty").value);
- if(!produto_id||!Number.isFinite(quantidade)||quantidade<=0){message("Escolha o produto e informe uma quantidade válida.",true);return;}
+ const tipo=$("movType").value,produtoValue=$("movProduct").value.trim(),produto_id=produtoValue?Number(produtoValue):NaN;
+ const quantidadeText=$("movQty").value.trim().replace(/\\s/g,"").replace(",", "."),quantidade=Number(quantidadeText);
+ const selectedProduct=products.find(p=>Number(p.id)===produto_id);
+ if(!selectedProduct){message("Selecione um produto cadastrado na lista antes de registrar.",true);$("movProduct").focus();return;}
+ if(!quantidadeText||!Number.isFinite(quantidade)||quantidade<=0){message("Informe uma quantidade maior que zero. Você pode usar vírgula ou ponto, por exemplo 1,5.",true);$("movQty").focus();return;}
  const origem_id=$("movOrigin").value?Number($("movOrigin").value):null,destino_id=$("movDest").value?Number($("movDest").value):null;
  if((tipo==="entrada"&&!destino_id)||(["saida","perda"].includes(tipo)&&!origem_id)||(tipo==="transferencia"&&(!origem_id||!destino_id||origem_id===destino_id))){message("Confira a câmara de origem e/ou destino.",true);return;}
  const check=await validateMovementBalance({produto_id,tipo,quantidade,origem_id,destino_id});
