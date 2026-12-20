@@ -684,7 +684,9 @@ async function juninhoConfirmMovement(confirmButton,cancelButton){
    const {data:currentRows,error:readError}=await client.from("estoque").select("produto_id,quantidade").eq("camara_id",op.origem.id);
    if(readError)throw new Error("Não consegui reconferir o saldo: "+readError.message);
    const current=new Map((currentRows||[]).map(r=>[Number(r.produto_id),Number(r.quantidade||0)]));
-   const changed=op.itens.find(x=>Math.abs((current.get(Number(x.produto.id))||0)-x.quantidade)>1e-9);
+   const currentPositive=(currentRows||[]).filter(r=>Number(r.quantidade)>0&&products.some(p=>Number(p.id)===Number(r.produto_id)&&p.ativo!==false));
+   const expected=new Map(op.itens.map(x=>[Number(x.produto.id),x.quantidade]));
+   const changed=currentPositive.length!==expected.size||op.itens.some(x=>Math.abs((current.get(Number(x.produto.id))||0)-x.quantidade)>1e-9)||currentPositive.some(r=>!expected.has(Number(r.produto_id)));
    if(changed){
     juninhoPendingMovement=null;
     juninhoSay("Os saldos mudaram desde a preparação. Não registrei nenhuma transferência. Atualize o estoque e peça a transferência novamente.");
