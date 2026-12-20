@@ -56,7 +56,7 @@
    const key=url.pathname+url.search;
    try{
     const response=await originalFetch(req);
-    if(response.ok){const body=await response.clone().text();await put(STORE,{key:key,body:body,saved_at:new Date().toISOString(),content_type:response.headers.get("content-type")||"application/json"});const queue=await pending();if(queue.length){const projected=applyPending(url,body,queue);return new Response(projected,{status:response.status,headers:{"Content-Type":response.headers.get("content-type")||"application/json"}});}}
+    if(response.ok){const body=await response.clone().text();try{await put(STORE,{key:key,body:body,saved_at:new Date().toISOString(),content_type:response.headers.get("content-type")||"application/json"});const queue=await pending();if(queue.length){const projected=applyPending(url,body,queue);return new Response(projected,{status:response.status,headers:{"Content-Type":response.headers.get("content-type")||"application/json"}});}}catch(cacheError){console.warn("Cache offline indisponível; mantendo resposta online.",cacheError);}}
     return response;
    }catch(networkError){
     const saved=await get(STORE,key);if(!saved)throw networkError;
