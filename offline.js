@@ -95,6 +95,7 @@
  async function sync(){
   if(syncing||!navigator.onLine)return;
   const client=window.FerreiraSupabaseClient;if(!client)return;
+  const auth=await client.auth.getSession();if(!auth.data||!auth.data.session)return;
   syncing=true;
   try{
    const items=(await pending()).sort(function(a,b){return String(a._ferreira_queued_at||"").localeCompare(String(b._ferreira_queued_at||""));});
