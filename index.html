@@ -723,7 +723,7 @@ async function juninhoReply(raw){
  if(/\b(oi|ola|bom dia|boa tarde|boa noite)\b/.test(q)){juninhoSay("Oi! Tudo certo? Pode falar do seu jeito. Eu consulto o estoque e preparo entrada, saída, perda e transferência. Antes de mexer no estoque, confirmo com você.");return;}
  if(/\b(ajuda|o que voce faz|como funciona)\b/.test(q)){juninhoSay("Posso consultar produtos e saldos e preparar movimentações. Exemplos: “adicionar 3 kg de acém na câmara fria 1”, “retirar 2 kg de acém da câmara fria 1”, “registrar perda de 1 kg de acém na câmara fria 1” ou “transferir 3 kg de acém da câmara fria 1 para câmara fria 2”. Vou pedir confirmação antes de gravar. As permissões do seu usuário continuam valendo.");return;}
  if(juninhoPendingMovement){juninhoSay("Você já tem uma movimentação aguardando confirmação. Confirme ou cancele antes de preparar outra.");return;}
- if(/\\btransferir\\b/.test(q)&&/\\b(todos|todas|todo|toda)\\b/.test(q)){
+ if(/\btransferir\b/.test(q)&&/\b(todos|todas|todo|toda)\b/.test(q)){
   const origem=juninhoFindChamber(raw),destino=juninhoFindChamber(raw,origem?.id||null);
   if(!origem||!destino){juninhoSay("Claro! Para transferir todos os produtos, escreva as duas câmaras, por exemplo: “transferir todos os produtos da Câmara fria 1 para a Câmara fria 2”.");return;}
   await juninhoPrepareBulkTransfer(origem,destino);return;
