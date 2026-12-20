@@ -460,7 +460,7 @@ $("saveMovementBtn").onclick=async()=>{
  if(!check.ok){message(check.message,true);return;}
  const {error}=await client.from("movimentacoes").insert({produto_id,tipo,quantidade,origem_id,destino_id,observacao:$("movNote").value.trim()||null});
  if(error){message(error.message,true);return;}
- $("movQty").value="";$("movNote").value="";try{await loadAll();message("Atualização concluída! A movimentação foi registrada e o estoque atualizado.");}catch(e){message(e.message,true);}
+ const queued=!!window.FerreiraLastMovementQueued;window.FerreiraLastMovementQueued=false;$("movQty").value="";$("movNote").value="";try{await loadAll();message(queued?"Movimentação salva neste aparelho e aguardando internet para sincronizar.":"Atualização concluída! A movimentação foi registrada e o estoque atualizado.");}catch(e){message(e.message,true);}
 };
 async function selectChamberEntryProduct(product){
  if(!product)return;
@@ -513,8 +513,8 @@ $("chamberEntrySaveBtn").onclick=async()=>{
  if(!produto_id||!destino_id||!Number.isFinite(quantidade)||quantidade<=0){message("Selecione um produto e informe uma quantidade válida.",true);return;}
  const {error}=await client.from("movimentacoes").insert({produto_id,tipo:"entrada",quantidade,origem_id:null,destino_id,observacao:"Entrada registrada diretamente na câmara"});
  if(error){message(error.message,true);return;}
- $("chamberEntryQty").value="";
- try{await loadAll();const p=products.find(x=>Number(x.id)===Number(produto_id));if(p)await selectChamberEntryProduct(p);message("Atualização concluída! O estoque foi atualizado com sucesso.");}
+ const queued=!!window.FerreiraLastMovementQueued;window.FerreiraLastMovementQueued=false;$("chamberEntryQty").value="";
+ try{await loadAll();const p=products.find(x=>Number(x.id)===Number(produto_id));if(p)await selectChamberEntryProduct(p);message(queued?"Entrada salva neste aparelho e aguardando internet para sincronizar.":"Atualização concluída! O estoque foi atualizado com sucesso.");}
  catch(e){message(e.message,true);}
 };
 $("addChamberBtn").onclick=async()=>{const nome=$("chamberName").value.trim();if(!nome){message("Informe o nome da câmara.",true);return;}const {error}=await client.from("camaras").insert({nome,descricao:$("chamberDesc").value.trim()||null});if(error){message(error.message,true);return;}$("chamberName").value="";$("chamberDesc").value="";try{await loadAll();message("Câmara cadastrada.");}catch(e){message(e.message,true);}};
@@ -694,13 +694,14 @@ async function juninhoConfirmMovement(confirmButton,cancelButton){
    return;
   }
   const {error}=await client.from("movimentacoes").insert(payload);
+  const queued=!!window.FerreiraLastMovementQueued;window.FerreiraLastMovementQueued=false;
   juninhoPendingMovement=null;
   if(error){
    juninhoSay("Não consegui registrar. O banco recusou a movimentação ou houve um erro: "+error.message+". O estoque não deve ser considerado alterado.");
    confirmButton.textContent="Não registrado";cancelButton.disabled=false;cancelButton.textContent="Fechar";
    return;
   }
-  juninhoSay("Movimentação registrada! Vou atualizar os saldos.");
+  juninhoSay(queued?"Movimentação salva neste aparelho. Será sincronizada quando a internet voltar.":"Movimentação registrada! Vou atualizar os saldos.");
   try{await loadAll();const {data}=await client.from("estoque").select("quantidade").eq("produto_id",op.produto.id);const total=(data||[]).reduce((sum,row)=>sum+Number(row.quantidade||0),0);juninhoSay("✅ Atualização concluída! Saldo total atualizado de "+op.produto.nome+": "+total.toLocaleString("pt-BR",{maximumFractionDigits:3})+" "+(op.produto.unidade_base||"")+".");}
   catch(e){juninhoSay("A movimentação foi registrada, mas não consegui atualizar a tela agora. Atualize o estoque pelo botão Atualizar.");}
  }catch(e){
