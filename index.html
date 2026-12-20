@@ -86,6 +86,17 @@ th{position:sticky;top:0}
 .juninho-compose button{border:0;border-radius:10px;padding:0 13px;background:#075b32;color:#fff;font-weight:700}
 .juninho-compose button.voice{background:#e8f2eb;color:#075b32}
 .juninho-panel.hidden{display:none}
+
+/* Correção definitiva do campo de mensagem do Juninho: deve prevalecer sobre regras antigas */
+@media(max-width:650px){
+ .juninho-panel{top:10px!important;left:8px!important;right:8px!important;bottom:10px!important;width:auto!important;height:auto!important;max-height:none!important;min-height:0!important;}
+ .juninho-head{flex:0 0 auto!important;}
+ .juninho-messages{flex:1 1 auto!important;min-height:70px!important;overflow-y:auto!important;}
+ .juninho-compose{display:flex!important;flex:0 0 auto!important;flex-wrap:wrap!important;align-items:stretch!important;gap:8px!important;padding:10px!important;min-height:0!important;}
+ .juninho-compose textarea{display:block!important;flex:1 1 100%!important;width:100%!important;min-width:100%!important;height:128px!important;min-height:128px!important;max-height:160px!important;box-sizing:border-box!important;background:#fff!important;color:#102d20!important;-webkit-text-fill-color:#102d20!important;font-family:Arial,sans-serif!important;font-size:18px!important;line-height:1.45!important;text-align:left!important;direction:ltr!important;opacity:1!important;border:2px solid #39734f!important;border-radius:12px!important;padding:14px!important;}
+ .juninho-compose button{flex:1 1 auto!important;min-height:48px!important;height:48px!important;}
+}
+@media(min-width:651px){.juninho-compose textarea{color:#102d20!important;-webkit-text-fill-color:#102d20!important;font-size:17px!important;}}
 </style>
 </head>
 <body>
