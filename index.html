@@ -389,7 +389,7 @@ function printStockReport(){
 }
 async function checkSession(){
  const {data:{session}}=await client.auth.getSession();
- if(session){appSessionActive=true;$("loginPanel").classList.add("hidden");$("appPanel").classList.remove("hidden");$("logout").classList.remove("hidden");$("settingsMenuBtn").classList.remove("hidden");await loadAll();startSharedSync();}
+ if(session){appSessionActive=true;$("loginPanel").classList.add("hidden");$("appPanel").classList.remove("hidden");$("logout").classList.remove("hidden");$("settingsMenuBtn").classList.remove("hidden");await loadAll();startSharedSync();if(window.FerreiraOffline)window.FerreiraOffline.sync();}
 }
 $("loginBtn").onclick=async()=>{
  hideMessage();
@@ -397,7 +397,7 @@ $("loginBtn").onclick=async()=>{
  if(error){message(error.message,true);return;}
  appSessionActive=true;
  $("loginPanel").classList.add("hidden");$("appPanel").classList.remove("hidden");$("logout").classList.remove("hidden");$("settingsMenuBtn").classList.remove("hidden");
- try{await loadAll();startSharedSync();message("Acesso realizado! Atualização automática ativada.");}
+ try{await loadAll();startSharedSync();if(window.FerreiraOffline)window.FerreiraOffline.sync();message("Acesso realizado! Atualização automática ativada.");}
  catch(e){message("Entrou, mas houve erro ao carregar os dados: "+e.message,true);}
 };
 $("logout").onclick=async()=>{appSessionActive=false;if(autoRefreshTimer)clearInterval(autoRefreshTimer);if(realtimeChannel)await client.removeChannel(realtimeChannel);await client.auth.signOut();location.reload();};
