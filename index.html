@@ -74,7 +74,7 @@ th{position:sticky;top:0}
 .juninho-msg.bot{background:#fff;border:1px solid #e0e9e2;align-self:flex-start}
 .juninho-msg.user{background:#075b32;color:#fff;align-self:flex-end}
 .juninho-compose{display:flex;gap:7px;padding:10px;border-top:1px solid #e0e9e2;background:#fff}
-.juninho-compose input{display:block;position:relative;z-index:2;pointer-events:auto;min-width:0;min-height:46px;flex:1;width:100%;border:1px solid #ccd9cf;border-radius:10px;padding:11px;background:#fff;color:#173326;font:16px system-ui,-apple-system,Segoe UI,Roboto,Arial;opacity:1;user-select:text;-webkit-user-select:text;touch-action:manipulation}
+.juninho-compose input{display:block;position:relative;z-index:2;pointer-events:auto;min-width:0;min-height:46px;flex:1;width:100%;border:1px solid #ccd9cf;border-radius:10px;padding:11px;background:#fff;color:#173326;font:16px system-ui,-apple-system,Segoe UI,Roboto,Arial;opacity:1;user-select:text;-webkit-user-select:text;touch-action:manipulation;direction:ltr;unicode-bidi:plaintext;text-align:left}
 .juninho-compose button{border:0;border-radius:10px;padding:0 13px;background:#075b32;color:#fff;font-weight:700}
 .juninho-compose button.voice{background:#e8f2eb;color:#075b32}
 .juninho-panel.hidden{display:none}
@@ -188,7 +188,7 @@ th{position:sticky;top:0}
  <header class="juninho-head"><div><strong>🤖 Juninho</strong><small>Assistente do açougue · consultas e movimentações com confirmação</small></div><div style="display:flex;gap:6px;align-items:center"><button id="juninhoVoiceToggle" type="button" aria-pressed="true" style="background:#ffffff20;color:white;border:1px solid #ffffff55;border-radius:9px;padding:7px 9px;font-size:12px">🔊 Voz ligada</button><button id="juninhoClose" type="button" aria-label="Fechar" style="background:transparent;color:white;border:0;font-size:22px">×</button></div></header>
  <div id="juninhoVoiceSettings" class="panel hidden" style="margin:10px;padding:12px;background:#f5faf6"><strong>🎙️ Personalizar voz</strong><p class="muted" style="margin:5px 0 8px">Escolha uma voz instalada no aparelho. As opções dependem do Android e do navegador.</p><select id="juninhoVoiceSelect" aria-label="Voz do Juninho" style="width:100%;margin-bottom:8px"><option value="">Carregando vozes…</option></select><button id="juninhoVoiceTest" type="button" style="background:#075b32;color:white;border:0;border-radius:9px;padding:9px 12px">Testar voz</button></div>
  <div id="juninhoMessages" class="juninho-messages"><div class="juninho-msg bot">Oi! Sou o Juninho. 👋<br>Posso consultar saldos e preparar movimentações com sua confirmação. Experimente: “quanto tem de acém?”</div></div>
- <form id="juninhoForm" class="juninho-compose"><input id="juninhoInput" type="text" inputmode="text" enterkeyhint="send" autocomplete="on" autocapitalize="sentences" spellcheck="false" placeholder="Digite sua mensagem..." aria-label="Mensagem para Juninho" aria-disabled="false"><button id="juninhoVoice" class="voice" type="button" title="Falar">🎙️</button><button type="submit">Enviar</button></form>
+ <form id="juninhoForm" class="juninho-compose"><input id="juninhoInput" type="text" lang="pt-BR" dir="ltr" inputmode="text" enterkeyhint="send" autocomplete="off" autocapitalize="sentences" autocorrect="on" spellcheck="true" placeholder="Digite sua mensagem..." aria-label="Mensagem para Juninho"><button id="juninhoVoice" class="voice" type="button" title="Falar">🎙️</button><button type="submit">Enviar</button></form>
 </section>
 </main>
 <script>
