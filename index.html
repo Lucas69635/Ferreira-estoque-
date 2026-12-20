@@ -222,6 +222,7 @@ let autoRefreshBusy=false;
 let autoRefreshPending=false;
 let appSessionActive=false;
 let chambers=[], products=[], units=[], categories=[], employees=[], editingProductId=null, chamberEntryProductId=null;
+let cachedStockRows=[];
 const $ = id => document.getElementById(id);
 function message(text,isError=false){const n=$("notice");n.textContent=text;n.className="status"+(isError?" error":"");n.classList.remove("hidden");}
 function hideMessage(){$("notice").classList.add("hidden")}
@@ -299,7 +300,7 @@ async function loadAll(){
   client.from("funcionarios").select("user_id,nome").eq("ativo",true)
  ]);
  for(const r of [c,p,st]) if(r.error) throw r.error;
- chambers=c.data||[];products=p.data||[];units=u.error?[]:(u.data||[]);categories=cat.error?[]:(cat.data||[]);employees=emp.error?[]:(emp.data||[]);
+ chambers=c.data||[];products=p.data||[];cachedStockRows=st.data||[];units=u.error?[]:(u.data||[]);categories=cat.error?[]:(cat.data||[]);employees=emp.error?[]:(emp.data||[]);
  updateLowStockAlerts(st.data||[]);
  
  $("productCount").textContent=products.length;$("chamberCount").textContent=chambers.length;$("stockCount").textContent=(st.data||[]).filter(x=>Number(x.quantidade)>0).length;
@@ -326,8 +327,20 @@ function resetProductForm(){editingProductId=null;["prodName","prodBarcode","pro
 async function validateMovementBalance({produto_id,tipo,quantidade,origem_id,destino_id}){
  if(!["saida","perda","transferencia"].includes(tipo))return {ok:true};
  if(!origem_id)return {ok:false,message:"Selecione a câmara de origem."};
- const {data,error}=await client.from("estoque").select("quantidade").eq("produto_id",produto_id).eq("camara_id",origem_id).maybeSingle();
- if(error)return {ok:false,message:"Não consegui conferir o saldo antes de registrar: "+error.message};
+ let data=null,error=null;
+ if(navigator.onLine){
+  const result=await client.from("estoque").select("quantidade,produto_id,camara_id").eq("produto_id",produto_id).eq("camara_id",origem_id).maybeSingle();
+  data=result.data;error=result.error;
+  if(!error&&data){
+   const index=cachedStockRows.findIndex(x=>Number(x.produto_id)===Number(produto_id)&&Number(x.camara_id)===Number(origem_id));
+   if(index>=0)cachedStockRows[index]=Object.assign({},cachedStockRows[index],data);
+   else cachedStockRows.push(data);
+  }
+ }
+ if(!navigator.onLine||error){
+  data=cachedStockRows.find(x=>Number(x.produto_id)===Number(produto_id)&&Number(x.camara_id)===Number(origem_id))||null;
+  if(!data)return {ok:false,message:"Não há saldo salvo neste aparelho para conferir. Conecte à internet, atualize o estoque e tente novamente."};
+ }
  const saldo=Number(data?.quantidade||0);
  if(!data||saldo+1e-9<quantidade){
   const p=products.find(x=>Number(x.id)===Number(produto_id));
