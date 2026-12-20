@@ -86,9 +86,13 @@
  }
  async function updateBanner(){
   try{
-   const count=(await pending()).length,el=banner();
+   const items=await pending(),count=items.length,el=banner();
    if(!navigator.onLine){el.style.background="#fff5df";el.style.color="#704b00";el.style.borderColor="#e8c56c";el.textContent="📴 SEM INTERNET · Últimos dados salvos neste aparelho. Movimentações aguardando sincronização: "+count+". Não limpe os dados do navegador.";}
-   else if(count){el.style.background="#fff5df";el.style.color="#704b00";el.style.borderColor="#e8c56c";el.textContent="🔄 "+count+" movimentação(ões) aguardando sincronização com o banco.";}
+   else if(count){
+    const failed=items.find(function(m){return m._ferreira_sync_error;});
+    el.style.background=failed?"#fff0ed":"#fff5df";el.style.color=failed?"#8a2418":"#704b00";el.style.borderColor=failed?"#e2a49b":"#e8c56c";
+    el.textContent=failed?"⚠️ "+count+" movimentação(ões) pendentes. O banco recusou uma delas: "+String(failed._ferreira_sync_error).slice(0,180)+". Confira o histórico/estoque; não apague os dados deste aparelho.":"🔄 "+count+" movimentação(ões) aguardando sincronização com o banco.";
+   }
    else{el.style.background="#edf7ef";el.style.color="#075b32";el.style.borderColor="#b8d9c0";el.textContent="🟢 Conectado · Sem movimentações pendentes.";setTimeout(function(){if(el.parentNode&&navigator.onLine)el.remove();},5000);}
   }catch(e){}
  }
@@ -108,7 +112,8 @@
       const check=await client.from("movimentacoes").select("id").eq("offline_ref",item.offline_ref).maybeSingle();
       if(!check.error&&check.data){await del(QUEUE,item.offline_ref);continue;}
      }
-     if(!navigator.onLine||/fetch|network|timeout/i.test(String(result.error.message||"")))break;
+     item._ferreira_sync_error=(result.error.message||"Erro sem descrição")+(result.error.code?" (código "+result.error.code+")":"");
+     await put(QUEUE,item);
      console.error("Ferreira offline: envio recusado",result.error);break;
     }
     await del(QUEUE,item.offline_ref);
