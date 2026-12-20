@@ -645,6 +645,23 @@ function juninhoFindChamber(q,excludeId=null){
  }
  return null;
 }
+async function juninhoPrepareBulkTransfer(origem,destino){
+ if(!origem||!destino||Number(origem.id)===Number(destino.id)){juninhoSay("Preciso de duas câmaras diferentes: uma de origem e outra de destino.");return;}
+ const {data:originRows,error}=await client.from("estoque").select("produto_id,quantidade").eq("camara_id",origem.id);
+ if(error){juninhoSay("Não consegui consultar os saldos da câmara de origem: "+error.message);return;}
+ const items=(originRows||[]).filter(r=>Number(r.quantidade)>0&&products.some(p=>Number(p.id)===Number(r.produto_id)&&p.ativo!==false)).map(r=>({produto:products.find(p=>Number(p.id)===Number(r.produto_id)),quantidade:Number(r.quantidade)}));
+ if(!items.length){juninhoSay("Não encontrei produtos ativos com saldo maior que zero em "+origem.nome+". Não fiz nenhuma alteração.");return;}
+ juninhoPendingMovement={tipo:"transferencia_lote",origem,destino,itens:items};
+ const lines=items.map(x=>"• "+x.produto.nome+": "+x.quantidade.toLocaleString("pt-BR",{maximumFractionDigits:3})+" "+(x.produto.unidade_base||""));
+ const total=items.length;
+ juninhoSay("Preparei a transferência de "+total+" produto(s) de "+origem.nome+" para "+destino.nome+":\n\n"+lines.join("\n")+"\n\nVou transferir somente os saldos maiores que zero. Os produtos continuam cadastrados e o histórico será preservado. Posso confirmar?");
+ const actions=document.createElement("div");actions.className="juninho-msg bot";
+ const confirm=document.createElement("button");confirm.type="button";confirm.textContent="Confirmar transferência de todos";
+ const cancel=document.createElement("button");cancel.type="button";cancel.textContent="Cancelar";cancel.className="secondary";
+ confirm.style.marginRight="8px";confirm.onclick=()=>juninhoConfirmMovement(confirm,cancel);
+ cancel.onclick=()=>{juninhoPendingMovement=null;actions.remove();juninhoSay("Transferência cancelada. Não alterei o estoque.");};
+ actions.append(confirm,cancel);juninhoMessages.appendChild(actions);juninhoMessages.scrollTop=juninhoMessages.scrollHeight;
+}
 function juninhoParseMovement(raw){
  const q=normalizeText(raw).replace(/\b(um|uma)\b/g,"1");
  let tipo=null;
@@ -681,30 +698,44 @@ function juninhoShowMovementConfirmation(op){
 async function juninhoConfirmMovement(confirmButton,cancelButton){
  const op=juninhoPendingMovement;if(!op)return;
  confirmButton.disabled=true;cancelButton.disabled=true;confirmButton.textContent="Registrando…";
- const payload={produto_id:op.produto.id,tipo:op.tipo,quantidade:op.quantidade,origem_id:op.origem?.id||null,destino_id:op.destino?.id||null,observacao:"Movimentação solicitada ao Juninho"};
  try{
+  if(op.tipo==="transferencia_lote"){
+   const {data:currentRows,error:readError}=await client.from("estoque").select("produto_id,quantidade").eq("camara_id",op.origem.id);
+   if(readError)throw new Error("Não consegui reconferir o saldo: "+readError.message);
+   const current=new Map((currentRows||[]).map(r=>[Number(r.produto_id),Number(r.quantidade||0)]));
+   const currentPositive=(currentRows||[]).filter(r=>Number(r.quantidade)>0&&products.some(p=>Number(p.id)===Number(r.produto_id)&&p.ativo!==false));
+   const expected=new Map(op.itens.map(x=>[Number(x.produto.id),x.quantidade]));
+   const changed=currentPositive.length!==expected.size||op.itens.some(x=>Math.abs((current.get(Number(x.produto.id))||0)-x.quantidade)>1e-9)||currentPositive.some(r=>!expected.has(Number(r.produto_id)));
+   if(changed){
+    juninhoPendingMovement=null;
+    juninhoSay("Os saldos mudaram desde a preparação. Não registrei nenhuma transferência. Atualize o estoque e peça a transferência novamente.");
+    confirmButton.textContent="Saldos alterados";cancelButton.disabled=false;cancelButton.textContent="Fechar";cancelButton.onclick=()=>cancelButton.parentElement?.remove();return;
+   }
+   const payloads=op.itens.map(x=>({produto_id:x.produto.id,tipo:"transferencia",quantidade:x.quantidade,origem_id:op.origem.id,destino_id:op.destino.id,observacao:"Transferência em lote solicitada ao Juninho"}));
+   const {error}=await client.from("movimentacoes").insert(payloads);
+   juninhoPendingMovement=null;
+   if(error)throw new Error("O banco recusou a transferência em lote: "+error.message);
+   juninhoSay("Transferência registrada! Foram enviados "+payloads.length+" produto(s) de "+op.origem.nome+" para "+op.destino.nome+". Vou atualizar os saldos.");
+   try{await loadAll();juninhoSay("✅ Atualização concluída! Confira o estoque por câmara e o histórico para ver todos os itens transferidos.");}
+   catch(e){juninhoSay("A transferência foi registrada, mas não consegui atualizar a tela agora. Use o botão Atualizar e confira o histórico.");}
+   return;
+  }
+  const payload={produto_id:op.produto.id,tipo:op.tipo,quantidade:op.quantidade,origem_id:op.origem?.id||null,destino_id:op.destino?.id||null,observacao:"Movimentação solicitada ao Juninho"};
   const check=await validateMovementBalance({produto_id:payload.produto_id,tipo:payload.tipo,quantidade:payload.quantidade,origem_id:payload.origem_id,destino_id:payload.destino_id});
   if(!check.ok){
-   juninhoPendingMovement=null;
-   juninhoSay("Não registrei a movimentação. "+check.message+" Você já pode enviar outro comando.");
-   confirmButton.textContent="Não registrado";cancelButton.disabled=false;cancelButton.textContent="Fechar";
-   cancelButton.onclick=()=>{cancelButton.parentElement?.remove();};
-   return;
+   juninhoPendingMovement=null;juninhoSay("Não registrei a movimentação. "+check.message+" Você já pode enviar outro comando.");
+   confirmButton.textContent="Não registrado";cancelButton.disabled=false;cancelButton.textContent="Fechar";cancelButton.onclick=()=>cancelButton.parentElement?.remove();return;
   }
   const {error}=await client.from("movimentacoes").insert(payload);
   juninhoPendingMovement=null;
-  if(error){
-   juninhoSay("Não consegui registrar. O banco recusou a movimentação ou houve um erro: "+error.message+". O estoque não deve ser considerado alterado.");
-   confirmButton.textContent="Não registrado";cancelButton.disabled=false;cancelButton.textContent="Fechar";
-   return;
-  }
+  if(error)throw new Error("O banco recusou a movimentação: "+error.message);
   juninhoSay("Movimentação registrada! Vou atualizar os saldos.");
   try{await loadAll();const {data}=await client.from("estoque").select("quantidade").eq("produto_id",op.produto.id);const total=(data||[]).reduce((sum,row)=>sum+Number(row.quantidade||0),0);juninhoSay("✅ Atualização concluída! Saldo total atualizado de "+op.produto.nome+": "+total.toLocaleString("pt-BR",{maximumFractionDigits:3})+" "+(op.produto.unidade_base||"")+".");}
   catch(e){juninhoSay("A movimentação foi registrada, mas não consegui atualizar a tela agora. Atualize o estoque pelo botão Atualizar.");}
  }catch(e){
   juninhoPendingMovement=null;
-  juninhoSay("Ocorreu um erro durante a operação. Não repita ainda: confira o histórico para confirmar se a movimentação foi registrada. Se não aparecer, tente novamente. Detalhe: "+(e?.message||e));
-  confirmButton.textContent="Não registrado";cancelButton.disabled=false;cancelButton.textContent="Fechar";
+  juninhoSay("Não consegui concluir a operação. Não repita ainda: confira o histórico para confirmar se houve registro. Detalhe: "+(e?.message||e));
+  confirmButton.textContent="Não concluído";cancelButton.disabled=false;cancelButton.textContent="Fechar";
  }
 }
 async function juninhoReply(raw){
@@ -713,6 +744,11 @@ async function juninhoReply(raw){
  if(/\b(oi|ola|bom dia|boa tarde|boa noite)\b/.test(q)){juninhoSay("Oi! Tudo certo? Pode falar do seu jeito. Eu consulto o estoque e preparo entrada, saída, perda e transferência. Antes de mexer no estoque, confirmo com você.");return;}
  if(/\b(ajuda|o que voce faz|como funciona)\b/.test(q)){juninhoSay("Posso consultar produtos e saldos e preparar movimentações. Exemplos: “adicionar 3 kg de acém na câmara fria 1”, “retirar 2 kg de acém da câmara fria 1”, “registrar perda de 1 kg de acém na câmara fria 1” ou “transferir 3 kg de acém da câmara fria 1 para câmara fria 2”. Vou pedir confirmação antes de gravar. As permissões do seu usuário continuam valendo.");return;}
  if(juninhoPendingMovement){juninhoSay("Você já tem uma movimentação aguardando confirmação. Confirme ou cancele antes de preparar outra.");return;}
+ if(/\btransferir\b/.test(q)&&/\b(todos|todas|todo|toda)\b/.test(q)){
+  const origem=juninhoFindChamber(raw),destino=juninhoFindChamber(raw,origem?.id||null);
+  if(!origem||!destino){juninhoSay("Claro! Para transferir todos os produtos, escreva as duas câmaras, por exemplo: “transferir todos os produtos da Câmara fria 1 para a Câmara fria 2”.");return;}
+  await juninhoPrepareBulkTransfer(origem,destino);return;
+ }
  // Retoma a movimentação quando a pessoa responde apenas com o nome da câmara.
  if(juninhoAwaitingMovement){
   const chamber=juninhoFindChamber(raw);
