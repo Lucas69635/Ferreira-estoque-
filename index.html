@@ -162,6 +162,13 @@ th{position:sticky;top:0}
 <div class="actions"><button id="addProductBtn">Salvar produto</button><button id="cancelEditBtn" class="secondary hidden" type="button">Cancelar edição</button></div>
 <h2 style="margin-top:22px">Produtos cadastrados</h2>
 <div class="table-wrap"><table><thead><tr><th>Produto</th><th>Código</th><th>Unidade</th><th>Ação</th></tr></thead><tbody id="productRows"></tbody></table></div>
+<div id="categoryManager" class="panel" style="margin-top:22px;border:1px solid #cbd5e1">
+ <h2>Gerenciar categorias</h2>
+ <p class="muted">Cadastre, renomeie ou desative categorias. Produtos já cadastrados não serão apagados.</p>
+ <div class="field"><label for="newCategoryName">Nova categoria</label><input id="newCategoryName" maxlength="60" placeholder="Ex.: Bovinos, Suínos, Aves..."></div>
+ <button id="addCategoryBtn" type="button">＋ Cadastrar categoria</button>
+ <div class="table-wrap" style="margin-top:14px"><table><thead><tr><th>Categoria</th><th>Status</th><th>Ações</th></tr></thead><tbody id="categoryRows"></tbody></table></div>
+</div>
 </section>
 
 <section id="tab-movement" class="panel tab hidden">
@@ -296,7 +303,7 @@ async function loadAll(){
   client.from("produtos").select("*").eq("ativo",true).order("nome"),
   client.from("estoque").select("id,quantidade,produto_id,camara_id"),
   client.from("unidades").select("codigo,nome").eq("ativa",true).order("nome"),
-  client.from("categorias").select("id,nome").eq("ativa",true).order("nome"),
+  client.from("categorias").select("id,nome,ativa").order("nome"),
   client.from("funcionarios").select("user_id,nome").eq("ativo",true)
  ]);
  for(const r of [c,p,st]) if(r.error) throw r.error;
@@ -311,12 +318,40 @@ async function loadAll(){
  setOptions("prodInitialChamber",chambers,"Selecione a câmara",x=>x.nome);
  setOptions("movProduct",products,"Selecione um produto",x=>x.nome);
  $("prodUnit").innerHTML=units.map(x=>`<option value="${escapeHtml(x.codigo)}">${escapeHtml(x.nome||x.codigo)}</option>`).join("");
- $("prodCategory").innerHTML='<option value="">Sem categoria</option>'+categories.map(x=>`<option value="${x.id}">${escapeHtml(x.nome)}</option>`).join("");
+ $("prodCategory").innerHTML='<option value="">Sem categoria</option>'+categories.filter(x=>x.ativa!==false).map(x=>`<option value="${x.id}">${escapeHtml(x.nome)}</option>`).join("");
+  renderCategoryRows();
  $("productRows").innerHTML=products.map(p=>`<tr><td>${escapeHtml(p.nome)}</td><td>${escapeHtml(p.codigo_barras||"—")}</td><td>${escapeHtml(p.unidade_base)}</td><td><button class="secondary edit-product" data-id="${p.id}" type="button">Editar</button></td></tr>`).join("")||'<tr><td colspan="4">Nenhum produto cadastrado.</td></tr>';
  $("chamberRows").innerHTML=chambers.map(c=>`<tr><td>${escapeHtml(c.nome)}</td><td>${escapeHtml(c.descricao||"—")}</td><td>Ativa</td></tr>`).join("");
  document.querySelectorAll(".edit-product").forEach(b=>b.onclick=()=>startProductEdit(Number(b.dataset.id)));
  await loadStock();await loadHistory();
 }
+function renderCategoryRows(){
+ const host=$("categoryRows");if(!host)return;
+ host.innerHTML=categories.map(c=>`<tr><td>${escapeHtml(c.nome)}</td><td>${c.ativa===false?"Inativa":"Ativa"}</td><td><button type="button" class="secondary edit-category" data-id="${c.id}">Renomear</button> ${c.ativa===false?"":`<button type="button" class="secondary deactivate-category" data-id="${c.id}">Desativar</button>`}</td></tr>`).join("")||'<tr><td colspan="3">Nenhuma categoria cadastrada.</td></tr>';
+ host.querySelectorAll(".edit-category").forEach(btn=>btn.onclick=async()=>{
+  const category=categories.find(x=>String(x.id)===btn.dataset.id);if(!category)return;
+  const nome=window.prompt("Novo nome da categoria:",category.nome);if(nome===null)return;
+  const clean=nome.trim();if(!clean){message("Informe um nome para a categoria.",true);return;}
+  if(categories.some(x=>x.id!==category.id&&x.nome.trim().toLocaleLowerCase("pt-BR")===clean.toLocaleLowerCase("pt-BR"))){message("Já existe uma categoria com esse nome.",true);return;}
+  const {error}=await client.from("categorias").update({nome:clean}).eq("id",category.id);
+  if(error){message("Não foi possível renomear: "+error.message,true);return;}
+  await loadAll();message("Categoria renomeada.");
+ });
+ host.querySelectorAll(".deactivate-category").forEach(btn=>btn.onclick=async()=>{
+  const category=categories.find(x=>String(x.id)===btn.dataset.id);if(!category)return;
+  if(!window.confirm("Desativar a categoria \""+category.nome+"\"? Os produtos existentes serão preservados."))return;
+  const {error}=await client.from("categorias").update({ativa:false}).eq("id",category.id);
+  if(error){message("Não foi possível desativar: "+error.message,true);return;}
+  await loadAll();message("Categoria desativada. Os produtos existentes foram preservados.");
+ });
+}
+$("addCategoryBtn").onclick=async()=>{
+ const input=$("newCategoryName"),nome=input.value.trim();if(!nome){message("Informe o nome da categoria.",true);return;}
+ if(categories.some(x=>x.nome.trim().toLocaleLowerCase("pt-BR")===nome.toLocaleLowerCase("pt-BR"))){message("Essa categoria já existe.",true);return;}
+ const {error}=await client.from("categorias").insert({nome,ativa:true});
+ if(error){message("Não foi possível cadastrar a categoria: "+error.message,true);return;}
+ input.value="";await loadAll();message("Categoria cadastrada.");
+};
 function startProductEdit(id){
  const p=products.find(x=>Number(x.id)===id);if(!p)return;
  editingProductId=id;$("prodName").value=p.nome||"";$("prodBarcode").value=p.codigo_barras||"";$("prodUnit").value=p.unidade_base||units[0]?.codigo||"kg";$("prodCategory").value=p.categoria_id||"";$("prodMin").value=p.estoque_minimo??0;
@@ -420,7 +455,7 @@ $("settingsMenuBtn").onclick=()=> $("settingsMenu").classList.contains("hidden")
 $("settingsBackdrop").onclick=closeSettingsMenu;
 document.querySelectorAll("[data-settings-action]").forEach(btn=>btn.onclick=async()=>{
  const action=btn.dataset.settingsAction;closeSettingsMenu();
- if(action==="chambers"||action==="products"){document.querySelector('[data-tab="'+action+'"]').click();return;}
+ if(action==="chambers"||action==="products"){document.querySelector('[data-tab="'+action+'"]').click();if(action==="products")$("categoryManager").scrollIntoView({behavior:"smooth",block:"start"});return;}
  if(action==="refresh"){try{await loadAll();message("Dados atualizados.");}catch(e){message(e.message,true);}return;}
  if(action==="juninhoVoice"){$("juninhoPanel").classList.remove("hidden");juninhoFillVoiceOptions();$("juninhoVoiceSettings").classList.remove("hidden");$("juninhoVoiceSelect").focus();return;}
  if(action==="logout"){await client.auth.signOut();location.reload();return;}
