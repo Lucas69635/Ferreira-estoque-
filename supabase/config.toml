@@ -1,0 +1,3 @@
+# Mantém a validação JWT ativa para a função administrativa.
+[functions.gerenciar-funcionarios]
+verify_jwt = true
