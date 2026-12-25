@@ -701,18 +701,37 @@ function juninhoFindChamber(q,excludeId=null){
 function juninhoParseMovement(raw){
  const q=normalizeText(raw).replace(/\b(um|uma)\b/g,"1");
  let tipo=null;
- if(/\b(transferir|transferencia|mover|passar para outra camara)\b/.test(q))tipo="transferencia";
+ // Transferência tem prioridade sobre entrada/saída, inclusive com erros comuns de digitação.
+ if(/\b(transferir|tranferir|transferencia|mover|movimentar|passar|levar|mandar)\b/.test(q))tipo="transferencia";
  else if(/\b(perda|perdi|estragou|descartar|descarte)\b/.test(q))tipo="perda";
  else if(/\b(retirar|retire|tirar|tire|saida|baixar|consumir)\b/.test(q))tipo="saida";
  else if(/\b(adicionar|adicione|entrada|colocar|coloque|recebi|receber|repor)\b/.test(q))tipo="entrada";
  if(!tipo)return null;
  const qtyText=q.replace(/\bcamara(?: fria)?\s*\d+\b/g," ");
- const qtyMatch=qtyText.match(/\b(\d+(?:[.,]\d+)?)\s*(kg|quilo(?:s)?|unidade(?:s)?|un|pacote(?:s)?|caixa(?:s)?)?\b/);
+ const qtyMatch=qtyText.match(/\b(\d+(?:[.,]\d+)?)\s*(kg|kl|quilo(?:s)?|unidade(?:s)?|un|pacote(?:s)?|caixa(?:s)?)?\b/);
  const quantidade=qtyMatch?Number(qtyMatch[1].replace(",",".")):NaN;
+ const unidadeTexto=qtyMatch?.[2]||"";
+ const unidadeSolicitada=/^(kg|kl|quilo|quilos)$/i.test(unidadeTexto)?"kg":
+  /^caixas?$/i.test(unidadeTexto)?"caixa":
+  /^un(?:idade)?s?$/i.test(unidadeTexto)?"unidade":
+  /^pacotes?$/i.test(unidadeTexto)?"pacote":"";
  const produto=juninhoFindProduct(q);
- const origem=tipo==="entrada"?null:juninhoFindChamber(q);
- const destino=tipo==="entrada"||tipo==="transferencia"?juninhoFindChamber(q,tipo==="transferencia"?origem?.id:null):null;
- return {tipo,quantidade,produto,origem,destino};
+ let origem=null,destino=null;
+ if(tipo==="transferencia"){
+  const from=q.match(/\b(?:da|do|de)\s+(?:camara(?: fria)?\s*)?\d+\b/);
+  const to=q.match(/\b(?:para|pra|pro|a)\s+(?:camara(?: fria)?\s*)?\d+\b/);
+  if(from)origem=juninhoFindChamber(from[0]);
+  if(to)destino=juninhoFindChamber(to[0]);
+  const mentions=[...q.matchAll(/\bcamara(?: fria)?\s*\d+\b/g)];
+  if(!from&&!to&&mentions.length>=2){
+   origem=juninhoFindChamber(mentions[0][0]);
+   destino=juninhoFindChamber(mentions[1][0],origem?.id||null);
+  }
+ }else{
+  origem=tipo==="entrada"?null:juninhoFindChamber(q);
+  destino=tipo==="entrada"?juninhoFindChamber(q):null;
+ }
+ return {tipo,quantidade,unidadeSolicitada,produto,origem,destino};
 }
 function juninhoShowMovementConfirmation(op){
  juninhoPendingMovement=op;
@@ -765,7 +784,7 @@ async function juninhoReply(raw){
  const q=normalizeText(raw);
  if(!q)return;
  if(/\b(oi|ola|bom dia|boa tarde|boa noite)\b/.test(q)){juninhoSay("Oi! Tudo certo? Pode falar do seu jeito. Eu consulto o estoque e preparo entrada, saída, perda e transferência. Antes de mexer no estoque, confirmo com você.");return;}
- if(/\b(ajuda|o que voce faz|como funciona)\b/.test(q)){juninhoSay("Posso consultar produtos e saldos e preparar movimentações. Exemplos: “adicionar 3 kg de acém na câmara fria 1”, “retirar 2 kg de acém da câmara fria 1”, “registrar perda de 1 kg de acém na câmara fria 1” ou “transferir 3 kg de acém da câmara fria 1 para câmara fria 2”. Vou pedir confirmação antes de gravar. As permissões do seu usuário continuam valendo.");return;}
+ if(/\b(ajuda|o que voce faz|como funciona)\b/.test(q)){juninhoSay("Posso consultar produtos e saldos e preparar movimentações. Exemplos: “adicionar 3 kg de acém na câmara fria 1”, “retirar 2 kg de acém da câmara fria 1”, “registrar perda de 1 kg de acém na câmara fria 1” ou “transferir 3 kg de acém da câmara fria 1 para a câmara fria 2”. Vou pedir confirmação antes de gravar. As permissões do seu usuário continuam valendo.");return;}
  if(juninhoPendingMovement){juninhoSay("Você já tem uma movimentação aguardando confirmação. Confirme ou cancele antes de preparar outra.");return;}
  // Retoma a movimentação quando a pessoa responde apenas com o nome da câmara.
  if(juninhoAwaitingMovement){
@@ -793,6 +812,14 @@ async function juninhoReply(raw){
  if(op){
   if(!Number.isFinite(op.quantidade)||op.quantidade<=0){juninhoSay("Qual quantidade devo considerar? Informe um número maior que zero, por exemplo: “adicionar 3 kg de acém na câmara fria 1”.");return;}
   if(!op.produto){juninhoSay("Não achei qual produto você quis dizer. Pode me dar mais uma dica, falar o nome de outro jeito ou passar o código de barras?");return;}
+  if(op.unidadeSolicitada){
+   const unit=normalizeText(op.produto.unidade_base||"unidade");
+   const expected=/^kg$|quilo/.test(unit)?"kg":/^caixa/.test(unit)?"caixa":/^un/.test(unit)?"unidade":/^pacote/.test(unit)?"pacote":unit;
+   if(op.unidadeSolicitada!==expected){
+    juninhoSay("Atenção: "+op.produto.nome+" está cadastrado em "+(op.produto.unidade_base||"unidade")+". Você informou "+op.unidadeSolicitada+". Não vou preparar nem registrar essa movimentação para evitar erro de estoque. Envie a quantidade usando a unidade cadastrada.");
+    return;
+   }
+  }
   if(op.tipo!=="entrada"&&!op.origem){juninhoAwaitingMovement=op;juninhoSay("Só me fala de qual câmara vai sair, por exemplo: câmara fria 1.");return;}
   if((op.tipo==="entrada"||op.tipo==="transferencia")&&!op.destino){juninhoAwaitingMovement=op;juninhoSay("E pra qual câmara vai? Pode falar câmara fria 1 ou 2.");return;}
   if(op.tipo==="transferencia"&&op.origem.id===op.destino.id){juninhoSay("A câmara de origem e a de destino precisam ser diferentes.");return;}
