@@ -719,7 +719,7 @@ function juninhoParseMovement(raw){
  let origem=null,destino=null;
  if(tipo==="transferencia"){
   const from=q.match(/\b(?:da|do|de)\s+(?:camara(?: fria)?\s*)?\d+\b/);
-  const to=q.match(/\b(?:para|pra|pro)\s+(?:(?:a|o)\s+)?(?:camara(?: fria)?\s*)?\d+\b|\ba\s+(?:camara(?: fria)?\s*)?\d+\b/);
+  const to=q.match(/\b(?:para|pra|pro|parar)\s+(?:(?:a|o)\s+)?(?:camara(?: fria)?\s*)?\d+\b|\ba\s+(?:camara(?: fria)?\s*)?\d+\b/);
   if(from)origem=juninhoFindChamber(from[0]);
   if(to)destino=juninhoFindChamber(to[0]);
   const mentions=[...q.matchAll(/\bcamara(?: fria)?\s*\d+\b/g)];
