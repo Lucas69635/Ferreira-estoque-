@@ -212,8 +212,8 @@ th{position:sticky;top:0}
 
 <button id="juninhoLaunch" class="juninho-launch" type="button">🤖 Juninho</button>
 <section id="juninhoPanel" class="juninho-panel hidden" aria-label="Assistente Juninho">
- <header class="juninho-head"><div><strong>🤖 Juninho</strong><small>Assistente do açougue · consultas e movimentações com confirmação</small></div><div style="display:flex;gap:6px;align-items:center"><button id="juninhoVoiceToggle" type="button" aria-pressed="true" style="background:#ffffff20;color:white;border:1px solid #ffffff55;border-radius:9px;padding:7px 9px;font-size:12px">🔊 Voz ligada</button><button id="juninhoClose" type="button" aria-label="Fechar" style="background:transparent;color:white;border:0;font-size:22px">×</button></div></header>
- <div id="juninhoVoiceSettings" class="panel hidden" style="margin:10px;padding:12px;background:#f5faf6"><strong>🎙️ Personalizar voz</strong><p class="muted" style="margin:5px 0 8px">Escolha uma voz instalada no aparelho. As opções dependem do Android e do navegador.</p><select id="juninhoVoiceSelect" aria-label="Voz do Juninho" style="width:100%;margin-bottom:8px"><option value="">Carregando vozes…</option></select><button id="juninhoVoiceTest" type="button" style="background:#075b32;color:white;border:0;border-radius:9px;padding:9px 12px">Testar voz</button></div>
+ <header class="juninho-head"><div><strong>🤖 Juninho</strong><small>Assistente do açougue · consultas e movimentações com confirmação</small></div><div style="display:flex;gap:6px;align-items:center"><button id="juninhoVoiceToggle" type="button" aria-pressed="true" style="background:#ffffff20;color:white;border:1px solid #ffffff55;border-radius:9px;padding:7px 9px;font-size:12px">🔊 Voz ligada</button><button id="juninhoWakeToggle" type="button" aria-pressed="false" style="background:#ffffff20;color:white;border:1px solid #ffffff55;border-radius:9px;padding:7px 9px;font-size:12px">🎧 Ativar escuta</button><button id="juninhoClose" type="button" aria-label="Fechar" style="background:transparent;color:white;border:0;font-size:22px">×</button></div></header>
+ <div style="padding:0 12px 8px"><small id="juninhoWakeStatus" class="muted">A escuta por voz fica desligada até você ativar.</small></div><div id="juninhoVoiceSettings" class="panel hidden" style="margin:10px;padding:12px;background:#f5faf6"><strong>🎙️ Personalizar voz</strong><p class="muted" style="margin:5px 0 8px">Escolha uma voz instalada no aparelho. As opções dependem do Android e do navegador.</p><select id="juninhoVoiceSelect" aria-label="Voz do Juninho" style="width:100%;margin-bottom:8px"><option value="">Carregando vozes…</option></select><button id="juninhoVoiceTest" type="button" style="background:#075b32;color:white;border:0;border-radius:9px;padding:9px 12px">Testar voz</button></div>
  <div id="juninhoMessages" class="juninho-messages"><div class="juninho-msg bot">Oi! Sou o Juninho. 👋<br>Posso consultar saldos e preparar movimentações com sua confirmação. Experimente: “quanto tem de acém?”</div></div>
  <form id="juninhoForm" class="juninho-compose"><textarea id="juninhoInput" rows="3" lang="pt-BR" dir="ltr" inputmode="text" enterkeyhint="send" autocomplete="off" autocapitalize="sentences" spellcheck="true" placeholder="Digite sua mensagem..." aria-label="Mensagem para Juninho"></textarea><button id="juninhoVoice" class="voice" type="button" title="Falar">🎙️</button><button type="submit">Enviar</button></form>
 </section>
@@ -448,7 +448,7 @@ $("loginBtn").onclick=async()=>{
  try{await loadAll();startSharedSync();if(window.FerreiraOffline)window.FerreiraOffline.sync();message("Acesso realizado! Atualização automática ativada.");}
  catch(e){message("Entrou, mas houve erro ao carregar os dados: "+e.message,true);}
 };
-$("logout").onclick=async()=>{appSessionActive=false;if(autoRefreshTimer)clearInterval(autoRefreshTimer);if(realtimeChannel)await client.removeChannel(realtimeChannel);await client.auth.signOut();location.reload();};
+$("logout").onclick=async()=>{juninhoWakeEnabled=false;juninhoStopWakeListening();juninhoUpdateWakeUI();appSessionActive=false;if(autoRefreshTimer)clearInterval(autoRefreshTimer);if(realtimeChannel)await client.removeChannel(realtimeChannel);await client.auth.signOut();location.reload();};
 function closeSettingsMenu(){$("settingsMenu").classList.add("hidden");$("settingsBackdrop").classList.add("hidden");$("settingsMenuBtn").setAttribute("aria-expanded","false");}
 function openSettingsMenu(){ $("settingsMenu").classList.remove("hidden");$("settingsBackdrop").classList.remove("hidden");$("settingsMenuBtn").setAttribute("aria-expanded","true");}
 $("settingsMenuBtn").onclick=()=> $("settingsMenu").classList.contains("hidden")?openSettingsMenu():closeSettingsMenu();
@@ -637,17 +637,20 @@ function juninhoFillVoiceOptions(){
  select.value=preferred.voiceURI;juninhoSelectedVoiceURI=preferred.voiceURI;
  try{localStorage.setItem("ferreira_juninho_voice_uri",juninhoSelectedVoiceURI);}catch(e){}
 }
-function juninhoSpeak(text){
- if(!juninhoVoiceEnabled)return;
+function juninhoSpeak(text,afterSpeak){
+ const done=()=>{if(typeof afterSpeak==="function")afterSpeak();if(juninhoWakeEnabled)juninhoStartWakeListening();};
+ if(!juninhoVoiceEnabled){done();return;}
  if(!("speechSynthesis" in window)||!("SpeechSynthesisUtterance" in window)){
-  juninhoVoiceEnabled=false;juninhoVoiceToggle.textContent="🔇 Voz indisponível";juninhoVoiceToggle.setAttribute("aria-pressed","false");return;
+  juninhoVoiceEnabled=false;juninhoVoiceToggle.textContent="🔇 Voz indisponível";juninhoVoiceToggle.setAttribute("aria-pressed","false");done();return;
  }
+ if(juninhoWakeRecognition){try{juninhoWakeRecognition.stop();}catch(e){}juninhoWakeRecognition=null;}
  const synth=window.speechSynthesis;synth.cancel();
- const clean=String(text).replace(/[🤖😊👋🎙️🔊🔇]/g,"").replace(/\s+/g," ").trim();if(!clean)return;
+ const clean=String(text).replace(/[🤖😊👋🎙️🔊🔇]/g,"").replace(/\s+/g," ").trim();if(!clean){done();return;}
  const voices=synth.getVoices();
  const voice=voices.find(v=>v.voiceURI===juninhoSelectedVoiceURI)||voices.find(v=>/^pt[-_]BR$/i.test(v.lang))||voices.find(v=>/^pt(-|_)/i.test(v.lang));
  const utterance=new SpeechSynthesisUtterance(clean);utterance.lang="pt-BR";utterance.rate=0.92;utterance.pitch=0.9;
  if(voice)utterance.voice=voice;
+ utterance.onend=done;utterance.onerror=done;
  synth.speak(utterance);
 }
 $("juninhoVoiceSelect").onchange=()=>{
@@ -664,6 +667,77 @@ juninhoVoiceToggle.onclick=()=>{
  if(!juninhoVoiceEnabled&&"speechSynthesis" in window)window.speechSynthesis.cancel();
  else if(juninhoVoiceEnabled)juninhoSpeak("Voz do Juninho ativada.");
 };
+
+/* Escuta por palavra de ativação: só processa áudio depois de ouvir "Juninho". */
+let juninhoWakeEnabled=false;
+let juninhoWakeRecognition=null;
+let juninhoCommandRecognition=null;
+let juninhoWakeMode="off";
+const juninhoWakeToggle=$("juninhoWakeToggle");
+const juninhoWakeStatus=$("juninhoWakeStatus");
+function juninhoUpdateWakeUI(){
+ if(juninhoWakeToggle){juninhoWakeToggle.textContent=juninhoWakeEnabled?"⏸ Pausar escuta":"🎧 Ativar escuta";juninhoWakeToggle.setAttribute("aria-pressed",String(juninhoWakeEnabled));}
+ if(juninhoWakeStatus)juninhoWakeStatus.textContent=juninhoWakeEnabled?"Juninho está aguardando a palavra “Juninho”. Pode usar as outras abas; toque em “Pausar escuta” quando quiser.":"A escuta por voz está pausada. A digitação e o botão do microfone continuam disponíveis.";
+ const launch=$("juninhoLaunch");if(launch)launch.textContent=juninhoWakeEnabled?"🤖 Juninho · escutando":"🤖 Juninho";
+}
+function juninhoStopWakeListening(){
+ juninhoWakeMode="off";
+ if(juninhoWakeRecognition){try{juninhoWakeRecognition.onend=null;juninhoWakeRecognition.stop();}catch(e){}juninhoWakeRecognition=null;}
+ if(juninhoCommandRecognition){try{juninhoCommandRecognition.onend=null;juninhoCommandRecognition.stop();}catch(e){}juninhoCommandRecognition=null;}
+}
+function juninhoStartWakeListening(){
+ const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+ if(!juninhoWakeEnabled||!appSessionActive||juninhoWakeMode==="command"||juninhoWakeRecognition||juninhoCommandRecognition)return;
+ if(!SR){juninhoWakeEnabled=false;juninhoUpdateWakeUI();juninhoSay("Este navegador não oferece escuta contínua por voz. Você ainda pode digitar ou usar o botão do microfone.");return;}
+ if(document.hidden)return;
+ if("speechSynthesis" in window&&window.speechSynthesis.speaking)return;
+ const rec=new SR();juninhoWakeRecognition=rec;juninhoWakeMode="wake";
+ rec.lang="pt-BR";rec.continuous=true;rec.interimResults=false;rec.maxAlternatives=1;
+ rec.onresult=e=>{
+  for(let i=e.resultIndex;i<e.results.length;i++){
+   if(!e.results[i].isFinal)continue;
+   const heard=String(e.results[i][0]?.transcript||"").trim();
+   if(!/\bjuninho\b/i.test(normalizeText(heard)))continue;
+   const command=heard.replace(/.*?juninho\b/i,"").replace(/^[\s,.:;!?-]+/,"").trim();
+   juninhoWakeMode="command";try{rec.stop();}catch(err){}
+   if(command){$("juninhoInput").value=command;$("juninhoForm").requestSubmit();}
+   else juninhoSpeak("Oi! Pode falar.",()=>juninhoStartCommandListening());
+   return;
+  }
+ };
+ rec.onerror=e=>{
+  if(e.error==="not-allowed"||e.error==="service-not-allowed"){
+   juninhoWakeEnabled=false;juninhoWakeMode="off";juninhoUpdateWakeUI();
+   juninhoSay("O microfone foi bloqueado. Permita o acesso ao microfone nas configurações do navegador e ative a escuta novamente.");
+  }
+ };
+ rec.onend=()=>{
+  if(juninhoWakeRecognition===rec)juninhoWakeRecognition=null;
+  if(juninhoWakeEnabled&&juninhoWakeMode==="wake")setTimeout(juninhoStartWakeListening,700);
+ };
+ try{rec.start();}catch(e){juninhoWakeRecognition=null;juninhoWakeMode="off";juninhoWakeEnabled=false;juninhoUpdateWakeUI();juninhoSay("Não consegui iniciar a escuta. Confira a permissão do microfone e tente novamente.");}
+}
+function juninhoStartCommandListening(){
+ const SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!juninhoWakeEnabled||!SR)return;
+ const rec=new SR();juninhoCommandRecognition=rec;juninhoWakeMode="command";
+ rec.lang="pt-BR";rec.continuous=false;rec.interimResults=false;rec.maxAlternatives=1;
+ rec.onresult=e=>{const command=String(e.results[0]?.[0]?.transcript||"").trim();if(command){$("juninhoInput").value=command;$("juninhoForm").requestSubmit();}else juninhoSay("Não consegui entender. Chame “Juninho” novamente e tente falar mais perto do celular.");};
+ rec.onerror=e=>{if(e.error!=="no-speech"&&e.error!=="aborted")juninhoSay("Não consegui ouvir o comando. Chame “Juninho” e tente novamente.");};
+ rec.onend=()=>{if(juninhoCommandRecognition===rec)juninhoCommandRecognition=null;if(juninhoWakeEnabled){juninhoWakeMode="wake";setTimeout(juninhoStartWakeListening,900);}};
+ try{rec.start();}catch(e){juninhoCommandRecognition=null;juninhoWakeMode="wake";setTimeout(juninhoStartWakeListening,900);}
+}
+juninhoWakeToggle.onclick=()=>{
+ if(juninhoWakeEnabled){juninhoWakeEnabled=false;juninhoStopWakeListening();juninhoUpdateWakeUI();if("speechSynthesis" in window)window.speechSynthesis.cancel();return;}
+ const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+ if(!SR){juninhoSay("Seu navegador não oferece escuta contínua por voz. Digite ou use o botão do microfone.");return;}
+ juninhoWakeEnabled=true;juninhoWakeMode="wake";juninhoUpdateWakeUI();juninhoStartWakeListening();
+ juninhoSay("Escuta ativada. Quando quiser falar comigo, é só dizer: Juninho.");
+};
+document.addEventListener("visibilitychange",()=>{
+ if(document.hidden&&juninhoWakeRecognition){try{juninhoWakeRecognition.stop();}catch(e){}}
+ else if(!document.hidden&&juninhoWakeEnabled){juninhoWakeMode="wake";juninhoStartWakeListening();}
+});
+
 function juninhoSay(text,who="bot"){const d=document.createElement("div");d.className="juninho-msg "+who;d.textContent=text;juninhoMessages.appendChild(d);juninhoMessages.scrollTop=juninhoMessages.scrollHeight;if(who==="bot")juninhoSpeak(text);}
 function normalizeText(s){return String(s||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().trim();}
 let juninhoPendingMovement=null;
@@ -859,13 +933,14 @@ async function juninhoReply(raw){
 $("juninhoInput").addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.shiftKey&&!e.isComposing){e.preventDefault();$("juninhoForm").requestSubmit();}});
 $("juninhoForm").onsubmit=async e=>{e.preventDefault();const input=$("juninhoInput");const v=input.value.trim();if(!v)return;const sent=v;juninhoSay(sent,"user");input.value="";input.style.height="96px";requestAnimationFrame(()=>{juninhoMessages.scrollTop=juninhoMessages.scrollHeight;});try{await juninhoReply(sent);}catch(err){juninhoSay("Ocorreu um erro na consulta: "+(err.message||"tente novamente."));}finally{requestAnimationFrame(()=>{juninhoMessages.scrollTop=juninhoMessages.scrollHeight;});}};
 $("juninhoVoice").onclick=()=>{
+ if(juninhoWakeEnabled){juninhoStopWakeListening();juninhoWakeMode="command";}
  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
  if(!SR){juninhoSay("Seu navegador não oferece reconhecimento de voz. Você pode digitar sua pergunta.");return;}
  const rec=new SR();rec.lang="pt-BR";rec.interimResults=false;rec.maxAlternatives=1;
  $("juninhoVoice").textContent="…";
  rec.onresult=e=>{$("juninhoInput").value=e.results[0][0].transcript; $("juninhoForm").requestSubmit();};
  rec.onerror=()=>juninhoSay("Não consegui entender o áudio. Confira a permissão do microfone e tente novamente.");
- rec.onend=()=>{$("juninhoVoice").textContent="🎙️";};
+ rec.onend=()=>{$("juninhoVoice").textContent="🎙️";if(juninhoWakeEnabled){juninhoWakeMode="wake";setTimeout(juninhoStartWakeListening,700);}};
  rec.start();
 };
 
