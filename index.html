@@ -638,7 +638,7 @@ function juninhoFillVoiceOptions(){
  try{localStorage.setItem("ferreira_juninho_voice_uri",juninhoSelectedVoiceURI);}catch(e){}
 }
 function juninhoSpeak(text,afterSpeak){
- const done=()=>{if(typeof afterSpeak==="function")afterSpeak();if(juninhoWakeEnabled)juninhoStartWakeListening();};
+ const done=()=>{if(typeof afterSpeak==="function")afterSpeak();if(juninhoWakeEnabled)juninhoScheduleWakeRestart(500);};
  if(!juninhoVoiceEnabled){done();return;}
  if(!("speechSynthesis" in window)||!("SpeechSynthesisUtterance" in window)){
   juninhoVoiceEnabled=false;juninhoVoiceToggle.textContent="🔇 Voz indisponível";juninhoVoiceToggle.setAttribute("aria-pressed","false");done();return;
@@ -672,50 +672,64 @@ juninhoVoiceToggle.onclick=()=>{
 let juninhoWakeEnabled=false;
 let juninhoWakeRecognition=null;
 let juninhoCommandRecognition=null;
+let juninhoWakeRestartTimer=null;
+let juninhoWakeIsListening=false;
+function juninhoScheduleWakeRestart(delay=1000){
+ if(juninhoWakeRestartTimer)clearTimeout(juninhoWakeRestartTimer);
+ if(!juninhoWakeEnabled||juninhoWakeMode==="command")return;
+ juninhoWakeRestartTimer=setTimeout(()=>{juninhoWakeRestartTimer=null;if(juninhoWakeEnabled&&juninhoWakeMode==="wake"&&!document.hidden)juninhoStartWakeListening();},delay);
+}
 let juninhoWakeMode="off";
 const juninhoWakeToggle=$("juninhoWakeToggle");
 const juninhoWakeStatus=$("juninhoWakeStatus");
 function juninhoUpdateWakeUI(){
  if(juninhoWakeToggle){juninhoWakeToggle.textContent=juninhoWakeEnabled?"⏸ Pausar escuta":"🎧 Ativar escuta";juninhoWakeToggle.setAttribute("aria-pressed",String(juninhoWakeEnabled));}
- if(juninhoWakeStatus)juninhoWakeStatus.textContent=juninhoWakeEnabled?"Juninho está aguardando a palavra “Juninho”. Pode usar as outras abas; toque em “Pausar escuta” quando quiser.":"A escuta por voz está pausada. A digitação e o botão do microfone continuam disponíveis.";
+ if(juninhoWakeStatus)juninhoWakeStatus.textContent=!juninhoWakeEnabled?"A escuta por voz está pausada. A digitação e o botão do microfone continuam disponíveis.":juninhoWakeIsListening?"Microfone ativo: estou aguardando você dizer “Juninho”.":"Reconectando o microfone automaticamente…";
  const launch=$("juninhoLaunch");if(launch)launch.textContent=juninhoWakeEnabled?"🤖 Juninho · escutando":"🤖 Juninho";
 }
 function juninhoStopWakeListening(){
- juninhoWakeMode="off";
+ juninhoWakeMode="off";juninhoWakeIsListening=false;if(juninhoWakeRestartTimer){clearTimeout(juninhoWakeRestartTimer);juninhoWakeRestartTimer=null;}
  if(juninhoWakeRecognition){try{juninhoWakeRecognition.onend=null;juninhoWakeRecognition.stop();}catch(e){}juninhoWakeRecognition=null;}
  if(juninhoCommandRecognition){try{juninhoCommandRecognition.onend=null;juninhoCommandRecognition.stop();}catch(e){}juninhoCommandRecognition=null;}
 }
 function juninhoStartWakeListening(){
  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
  if(!juninhoWakeEnabled||!appSessionActive||juninhoWakeMode==="command"||juninhoWakeRecognition||juninhoCommandRecognition)return;
- if(!SR){juninhoWakeEnabled=false;juninhoUpdateWakeUI();juninhoSay("Este navegador não oferece escuta contínua por voz. Você ainda pode digitar ou usar o botão do microfone.");return;}
+ if(!SR){juninhoWakeEnabled=false;juninhoWakeIsListening=false;juninhoUpdateWakeUI();juninhoSay("Este navegador não oferece escuta contínua por voz. Você ainda pode digitar ou usar o botão do microfone.");return;}
  if(document.hidden)return;
- if("speechSynthesis" in window&&window.speechSynthesis.speaking)return;
+ if("speechSynthesis" in window&&window.speechSynthesis.speaking){juninhoScheduleWakeRestart(900);return;}
  const rec=new SR();juninhoWakeRecognition=rec;juninhoWakeMode="wake";
  rec.lang="pt-BR";rec.continuous=true;rec.interimResults=false;rec.maxAlternatives=1;
+ rec.onstart=()=>{juninhoWakeIsListening=true;juninhoUpdateWakeUI();};
  rec.onresult=e=>{
   for(let i=e.resultIndex;i<e.results.length;i++){
    if(!e.results[i].isFinal)continue;
    const heard=String(e.results[i][0]?.transcript||"").trim();
    if(!/\bjuninho\b/i.test(normalizeText(heard)))continue;
    const command=heard.replace(/.*?juninho\b/i,"").replace(/^[\s,.:;!?-]+/,"").trim();
-   juninhoWakeMode="command";try{rec.stop();}catch(err){}
+   juninhoWakeMode="command";juninhoWakeIsListening=false;try{rec.stop();}catch(err){}
    if(command){$("juninhoInput").value=command;$("juninhoForm").requestSubmit();}
    else juninhoSpeak("Oi! Pode falar.",()=>juninhoStartCommandListening());
    return;
   }
  };
  rec.onerror=e=>{
+  juninhoWakeIsListening=false;juninhoUpdateWakeUI();
   if(e.error==="not-allowed"||e.error==="service-not-allowed"){
    juninhoWakeEnabled=false;juninhoWakeMode="off";juninhoUpdateWakeUI();
    juninhoSay("O microfone foi bloqueado. Permita o acesso ao microfone nas configurações do navegador e ative a escuta novamente.");
-  }
+  }else if(juninhoWakeEnabled&&juninhoWakeMode==="wake")juninhoScheduleWakeRestart(1200);
  };
  rec.onend=()=>{
   if(juninhoWakeRecognition===rec)juninhoWakeRecognition=null;
-  if(juninhoWakeEnabled&&juninhoWakeMode==="wake")setTimeout(juninhoStartWakeListening,700);
+  juninhoWakeIsListening=false;juninhoUpdateWakeUI();
+  if(juninhoWakeEnabled&&juninhoWakeMode==="wake")juninhoScheduleWakeRestart(1000);
  };
- try{rec.start();}catch(e){juninhoWakeRecognition=null;juninhoWakeMode="off";juninhoWakeEnabled=false;juninhoUpdateWakeUI();juninhoSay("Não consegui iniciar a escuta. Confira a permissão do microfone e tente novamente.");}
+ try{rec.start();}catch(e){
+  if(juninhoWakeRecognition===rec)juninhoWakeRecognition=null;
+  juninhoWakeIsListening=false;juninhoUpdateWakeUI();
+  if(juninhoWakeEnabled&&juninhoWakeMode==="wake")juninhoScheduleWakeRestart(1500);
+ }
 }
 function juninhoStartCommandListening(){
  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!juninhoWakeEnabled||!SR)return;
@@ -735,7 +749,7 @@ juninhoWakeToggle.onclick=()=>{
 };
 document.addEventListener("visibilitychange",()=>{
  if(document.hidden&&juninhoWakeRecognition){try{juninhoWakeRecognition.stop();}catch(e){}}
- else if(!document.hidden&&juninhoWakeEnabled){juninhoWakeMode="wake";juninhoStartWakeListening();}
+ else if(!document.hidden&&juninhoWakeEnabled){juninhoWakeMode="wake";juninhoScheduleWakeRestart(350);}
 });
 
 function juninhoSay(text,who="bot"){const d=document.createElement("div");d.className="juninho-msg "+who;d.textContent=text;juninhoMessages.appendChild(d);juninhoMessages.scrollTop=juninhoMessages.scrollHeight;if(who==="bot")juninhoSpeak(text);}
