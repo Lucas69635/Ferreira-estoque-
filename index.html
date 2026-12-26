@@ -676,7 +676,7 @@ let juninhoWakeMode="off";
 const juninhoWakeToggle=$("juninhoWakeToggle");
 const juninhoWakeStatus=$("juninhoWakeStatus");
 function juninhoUpdateWakeUI(){
- if(juninhoWakeToggle){juninhoWakeToggle.textContent=juninhoWakeEnabled?"🟢 Escuta ativa":"🎧 Ativar escuta";juninhoWakeToggle.setAttribute("aria-pressed",String(juninhoWakeEnabled));}
+ if(juninhoWakeToggle){juninhoWakeToggle.textContent=juninhoWakeEnabled?"⏸ Pausar escuta":"🎧 Ativar escuta";juninhoWakeToggle.setAttribute("aria-pressed",String(juninhoWakeEnabled));}
  if(juninhoWakeStatus)juninhoWakeStatus.textContent=juninhoWakeEnabled?"Juninho está aguardando a palavra “Juninho”. Pode usar as outras abas; toque em “Pausar escuta” quando quiser.":"A escuta por voz está pausada. A digitação e o botão do microfone continuam disponíveis.";
  const launch=$("juninhoLaunch");if(launch)launch.textContent=juninhoWakeEnabled?"🤖 Juninho · escutando":"🤖 Juninho";
 }
