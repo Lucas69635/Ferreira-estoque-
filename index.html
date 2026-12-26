@@ -868,8 +868,31 @@ async function juninhoConfirmMovement(confirmButton,cancelButton){
   confirmButton.textContent="Não registrado";cancelButton.disabled=false;cancelButton.textContent="Fechar";
  }
 }
+async function juninhoHistoryReply(q){
+ const asksHistory=/\b(historico|movimentacoes|movimentacao|registros|entradas|saidas|perdas|transferencias|entrou|saiu|transferiu)\b/.test(q);
+ if(!asksHistory)return false;
+ const todayIntent=/\b(hoje|de hoje|hoje mesmo)\b/.test(q);
+ const yesterdayIntent=/\b(ontem|de ontem)\b/.test(q);
+ const typeMatch=q.match(/\b(entrada|entradas|saida|saidas|perda|perdas|transferencia|transferencias)\b/);
+ const type=typeMatch?({entrada:"entrada",entradas:"entrada",saida:"saida",saidas:"saida",perda:"perda",perdas:"perda",transferencia:"transferencia",transferencias:"transferencia"})[typeMatch[1]]:null;
+ const product=juninhoFindProduct(q), chamber=juninhoFindChamber(q);
+ let query=client.from("movimentacoes").select("id,produto_id,tipo,quantidade,origem_id,destino_id,observacao,registrado_por,criado_em").order("criado_em",{ascending:false}).limit(100);
+ if(type)query=query.eq("tipo",type);
+ if(todayIntent||yesterdayIntent){const start=new Date();start.setHours(0,0,0,0);if(yesterdayIntent)start.setDate(start.getDate()-1);const end=new Date(start);end.setDate(end.getDate()+1);query=query.gte("criado_em",start.toISOString()).lt("criado_em",end.toISOString());}
+ const {data,error}=await query;
+ if(error){juninhoSay("Não consegui consultar o histórico agora: "+error.message);return true;}
+ let rows=data||[];
+ if(product)rows=rows.filter(r=>Number(r.produto_id)===Number(product.id));
+ if(chamber)rows=rows.filter(r=>Number(r.origem_id)===Number(chamber.id)||Number(r.destino_id)===Number(chamber.id));
+ const period=todayIntent?" de hoje":yesterdayIntent?" de ontem":" mais recentes";
+ if(!rows.length){juninhoSay("Não encontrei movimentações"+period+(type?" do tipo "+type:"")+(product?" para "+product.nome:"")+(chamber?" na "+chamber.nome:"")+".");return true;}
+ const labels={entrada:"Entrada",saida:"Saída",perda:"Perda",transferencia:"Transferência"};
+ const lines=rows.slice(0,20).map(r=>{const p=products.find(x=>Number(x.id)===Number(r.produto_id)),o=chambers.find(x=>Number(x.id)===Number(r.origem_id)),d=chambers.find(x=>Number(x.id)===Number(r.destino_id)),emp=employees.find(x=>x.user_id===r.registrado_por);const date=r.criado_em?new Date(r.criado_em).toLocaleString("pt-BR"):"data não informada";const qty=Number(r.quantidade).toLocaleString("pt-BR",{maximumFractionDigits:3});const unit=p?.unidade_base||"";const route=r.tipo==="entrada"?"Destino: "+(d?.nome||"não informado"):r.tipo==="transferencia"?"Origem: "+(o?.nome||"não informada")+"; destino: "+(d?.nome||"não informado"):"Origem: "+(o?.nome||"não informada");return date+" — "+(labels[r.tipo]||r.tipo)+" de "+qty+" "+unit+" de "+(p?.nome||("produto #"+r.produto_id))+". "+route+". Responsável: "+(emp?.nome||(r.registrado_por?String(r.registrado_por).slice(0,8):"não identificado"))+".";});
+ juninhoSay("Encontrei "+rows.length+" movimentação(ões)"+period+(rows.length>20?". Mostrando as 20 mais recentes.":"")+".\n"+lines.join("\n"));return true;
+}
 async function juninhoReply(raw){
  const q=normalizeText(raw);
+ if(await juninhoHistoryReply(q))return;
  if(!q)return;
  if(/\b(oi|ola|bom dia|boa tarde|boa noite)\b/.test(q)){juninhoSay("Oi! Tudo certo? Pode falar do seu jeito. Eu consulto o estoque e preparo entrada, saída, perda e transferência. Antes de mexer no estoque, confirmo com você.");return;}
  if(/\b(ajuda|o que voce faz|como funciona)\b/.test(q)){juninhoSay("Posso consultar produtos e saldos e preparar movimentações. Exemplos: “adicionar 3 kg de acém na câmara fria 1”, “retirar 2 kg de acém da câmara fria 1”, “registrar perda de 1 kg de acém na câmara fria 1” ou “transferir 3 kg de acém da câmara fria 1 para a câmara fria 2”. Vou pedir confirmação antes de gravar. As permissões do seu usuário continuam valendo.");return;}
