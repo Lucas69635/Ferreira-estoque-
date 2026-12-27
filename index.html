@@ -913,7 +913,11 @@ async function juninhoReply(raw){
  if(await juninhoHistoryReply(q))return;
  if(!q)return;
  if(/^\s*(oi|ola|bom dia|boa tarde|boa noite)[!. ]*$/i.test(q)){juninhoSay("Oi! Tudo certo? Pode falar do seu jeito.");return;}
- if(/\b(ajuda|o que voce faz|o que consegue fazer|como funciona)\b/.test(q)){juninhoSay("Posso consultar produtos e saldos e preparar movimentações. Exemplos: “adicionar 3 kg de acém na câmara fria 1”, “retirar 2 kg de acém da câmara fria 1”, “registrar perda de 1 kg de acém na câmara fria 1” ou “transferir 3 kg de acém da câmara fria 1 para a câmara fria 2”. Vou pedir confirmação antes de gravar. As permissões do seu usuário continuam valendo.");return;}
+ if(/\b(ajuda|o que voce faz|o que consegue fazer|tudo que voce consegue fazer|tudo que voce faz|quais funcoes|como funciona)\b/.test(q)){juninhoSay("Eu sou o Juninho, assistente do açougue. Posso: consultar a quantidade de um produto; mostrar todos os produtos cadastrados; separar os saldos por câmara; consultar o estoque total ou de uma câmara específica; consultar as movimentações de hoje, de ontem ou o histórico; ajudar a preparar entrada, saída, perda e transferência; e orientar você no cadastro. Para movimentações, confiro o saldo e mostro uma tela de confirmação antes de registrar. Não cadastro nem altero estoque sozinho. Também posso responder dúvidas sobre o uso do aplicativo.");return;}
+ if(/\b(tudo que posso fazer no aplicativo|o que posso fazer no aplicativo|funcoes do aplicativo|funcoes do app|o que tem no aplicativo|o que o aplicativo faz)\b/.test(q)){
+  juninhoSay("No aplicativo Supermercado Ferreira você pode: acompanhar o painel e os saldos do estoque; cadastrar e consultar produtos e categorias; registrar entradas, saídas e perdas; transferir produtos entre as câmaras; abrir os detalhes de cada câmara; consultar o histórico de movimentações; filtrar o estoque por câmara; atualizar os dados; imprimir ou gerar o relatório em PDF; e usar o Juninho para consultas e para preparar movimentações com confirmação. Algumas opções dependem da sua permissão de acesso.");
+  return;
+ }
  // Perguntas sobre capacidade não devem iniciar uma movimentação.
  if(/\b(transferencia|transferir|transferencias)\b/.test(q) && /\b(voce consegue|consegue|da para|pode|como funciona|sabe fazer)\b/.test(q) && !/\b\d+(?:[.,]\d+)?\s*(kg|quilo|quilos|g|grama|gramas|caixa|caixas|unidade|unidades)\b/.test(q)){
   juninhoSay("Consigo sim! Diga, por exemplo: “transferir 2 kg de acém da Câmara fria 1 para a Câmara fria 2”. Vou conferir o saldo e mostrar os dados para você confirmar antes de registrar.");
@@ -976,6 +980,20 @@ async function juninhoReply(raw){
   }
   juninhoShowMovementConfirmation(op);return;
  }
+ // Pergunta direta sobre tudo que existe em uma câmara específica.
+ if(/\b(cam(ar|er)(a|as)|fria|freezer)\b/.test(q) &&
+    /\b(tudo|todos|todas|mostra|mostrar|passa|listar|lista|produtos|estoque|saldo|tem)\b/.test(q) &&
+    !juninhoFindProduct(q)){
+  const chamber=juninhoFindChamber(q);
+  if(chamber){
+   const {data,error}=await client.from("estoque").select("produto_id,quantidade,camara_id").eq("camara_id",chamber.id);
+   if(error){juninhoSay("Não consegui consultar "+chamber.nome+" agora. Tente novamente.");return;}
+   const rows=(data||[]).filter(x=>Number(x.quantidade)>0);
+   const lines=rows.map(x=>{const p=products.find(p=>Number(p.id)===Number(x.produto_id)&&p.ativo!==false);return p? p.nome+": "+Number(x.quantidade).toLocaleString("pt-BR",{maximumFractionDigits:3})+" "+(p.unidade_base||"unidade"):null;}).filter(Boolean);
+   juninhoSay(lines.length?"Na "+chamber.nome+" há:\n"+lines.join("\n"):"Não há produtos com saldo na "+chamber.nome+".");
+   return;
+  }
+ }
  // Consulta por câmara: também entende pedidos informais como "separe eles por câmaras".
  if(/\b(cam(ar|er)(a|as)|fria|freezer)\b/.test(q) &&
     /\b(separe|separar|separado|separados|separada|separadas|divida|dividir|organize|organizar|lista|listar|mostra|mostrar|produtos|estoque|saldo|eles|cadastrados)\b/.test(q) &&
@@ -986,11 +1004,11 @@ async function juninhoReply(raw){
   const sections=chambers.map(c=>{
    const items=activeProducts.map(p=>{
     const amount=(data||[]).filter(x=>Number(x.produto_id)===Number(p.id)&&Number(x.camara_id)===Number(c.id)).reduce((sum,x)=>sum+Number(x.quantidade||0),0);
-    return "• "+p.nome+": "+amount.toLocaleString("pt-BR",{maximumFractionDigits:3})+" "+(p.unidade_base||"unidade");
-   });
-   return c.nome+"\n"+(items.length?items.join("\n"):"Nenhum produto cadastrado.");
+    return amount>0?"• "+p.nome+": "+amount.toLocaleString("pt-BR",{maximumFractionDigits:3})+" "+(p.unidade_base||"unidade"):null;
+   }).filter(Boolean);
+   return c.nome+"\n"+(items.length?items.join("\n"):"Nenhum produto com saldo.");
   });
-  juninhoSay("Produtos separados por câmara:\\n\\n"+sections.join("\\n\\n"));
+  juninhoSay("Produtos separados por câmara:\n\n"+sections.join("\n\n"));
   return;
  }
  if(/\b(produtos|cadastrados|lista|catalogo)\b/.test(q)){
