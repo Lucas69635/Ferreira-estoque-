@@ -4,7 +4,7 @@ const ALLOWED_ORIGINS = new Set([
   "https://tiny-druid-caa037.netlify.app",
   "https://deploy-preview-14--tiny-druid-caa037.netlify.app",
 ]);
-const MODEL = "gpt-5.6-luna";
+const MODEL = "gpt-6-luna";
 
 function corsHeaders(origin: string | null): Headers {
   const headers = new Headers({
