@@ -917,14 +917,22 @@ async function juninhoReply(raw){
  const registrationMatch=q.match(/\b(?:cadastrar|cadastre|cadastro|registrar|registre)\b(?:\s+(?:o|a|um|uma|produto))?\s+(.+)/);
  if(registrationMatch){
   let productName=registrationMatch[1].replace(/\b(no estoque|no sistema|pra mim|para mim)\b/g,"").trim().replace(/^(o|a|um|uma)\s+/,"");
-  // Quantidade/unidade pertencem à entrada de estoque, não ao nome do produto.
-  productName=productName.replace(/\s+\d+(?:[.,]\d+)?\s*(kg|quilo|quilos|g|grama|gramas|caixa|caixas|unidade|unidades|pacote|pacotes)?\s*$/,"").trim();
+  // Remove instruções de quantidade/categoria do nome falado.
+  productName=productName.replace(/\s+quantidade\b.*$/,"").replace(/\s+categoria\b.*$/,"").replace(/\s+\d+(?:[.,]\d+)?\s*(kg|quilo|quilos|g|grama|gramas|caixa|caixas|unidade|unidades|pacote|pacotes)?\s*$/,"").trim();
   const canonicalName=/^(maca|massa) de peito$/.test(productName)?"Maçã de peito":productName.replace(/\b\w/g,ch=>ch.toUpperCase());
   if(productName && !/^(produto|um produto|uma produto)$/.test(productName)){
    document.querySelector('[data-tab="products"]')?.click();
    $("prodName").value=canonicalName;
+   // Se a pessoa disser a categoria junto com o cadastro, selecionar a categoria existente.
+   const categoryMention=q.match(/\bcategoria\s+(?:e\s+)?([a-z]+)\b/);
+   if(categoryMention){
+    const wanted=normalizeText(categoryMention[1]);
+    const category=categories.find(x=>x.ativa!==false && (normalizeText(x.nome)===wanted || (wanted.startsWith("bovin")&&normalizeText(x.nome).startsWith("bovin"))));
+    if(category) $("prodCategory").value=String(category.id);
+   }
    $("prodName").focus();
-   juninhoSay("Claro! Já deixei “"+$("prodName").value+"” no campo Nome do produto da aba Cadastro. Confira a unidade, categoria e estoque mínimo e toque em Salvar produto. Não gravei nada ainda. Depois lançamos a entrada com sua confirmação.");
+   const categoryText=$("prodCategory").selectedOptions?.[0]?.textContent;
+   juninhoSay("Claro! Deixei “"+$("prodName").value+"” no nome"+(categoryText&&categoryText!=="Sem categoria"?" e selecionei a categoria "+categoryText:"")+". Confira os dados e toque em Salvar produto. Não gravei nada ainda.");
    return;
   }
   juninhoSay("Claro! Abra a aba Cadastro, informe o nome, escolha a unidade e toque em Salvar produto. Não vou cadastrar sem você conferir e salvar.");
