@@ -972,7 +972,23 @@ async function juninhoReply(raw){
   juninhoSay(product.nome+"\n"+(balances.length?balances.join("\n"):"Não encontrei saldo registrado.")+"\nTotal: "+total.toLocaleString("pt-BR",{maximumFractionDigits:3})+" "+(product.unidade_base||""));
   return;
  }
- juninhoSay("Não peguei direitinho. Fala de outro jeito que eu tento entender. Pode perguntar quanto tem no estoque ou pedir uma entrada, saída, perda ou transferência.");
+ const inventoryContext=products.map(p=>({
+  produto:p.nome,
+  unidade:p.unidade_base||"unidade",
+  estoque:chambers.map(c=>({
+   camara:c.nome,
+   quantidade:cachedStockRows.filter(x=>Number(x.produto_id)===Number(p.id)&&Number(x.camara_id)===Number(c.id)).reduce((sum,x)=>sum+Number(x.quantidade||0),0)
+  }))
+ }));
+ try{
+  const {data,error}=await client.functions.invoke("juninho-ai",{body:{message:raw,inventory:inventoryContext}});
+  if(error)throw error;
+  if(data?.answer){juninhoSay(data.answer);return;}
+  throw new Error("Resposta vazia.");
+ }catch(error){
+  console.warn("Juninho IA:",error?.message||error);
+  juninhoSay("Ainda não consegui acessar minha inteligência agora. Tente novamente em instantes. Você também pode perguntar sobre o estoque ou pedir uma movimentação pelo formato habitual.");
+ }
 }
 $("juninhoInput").addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.shiftKey&&!e.isComposing){e.preventDefault();$("juninhoForm").requestSubmit();}});
 $("juninhoForm").onsubmit=async e=>{e.preventDefault();const input=$("juninhoInput");const v=input.value.trim();if(!v)return;const sent=v;juninhoSay(sent,"user");input.value="";input.style.height="96px";requestAnimationFrame(()=>{juninhoMessages.scrollTop=juninhoMessages.scrollHeight;});try{await juninhoReply(sent);}catch(err){juninhoSay("Ocorreu um erro na consulta: "+(err.message||"tente novamente."));}finally{requestAnimationFrame(()=>{juninhoMessages.scrollTop=juninhoMessages.scrollHeight;});}};
