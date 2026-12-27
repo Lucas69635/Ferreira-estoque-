@@ -1,6 +1,9 @@
 // Juninho AI fallback — read-only assistant.
 // The Supabase Edge gateway must keep verify_jwt = true for this function.
-const ALLOWED_ORIGIN = "https://tiny-druid-caa037.netlify.app";
+const ALLOWED_ORIGINS = new Set([
+  "https://tiny-druid-caa037.netlify.app",
+  "https://deploy-preview-14--tiny-druid-caa037.netlify.app",
+]);
 const MODEL = "gpt-4.1-mini";
 
 function corsHeaders(origin: string | null): Headers {
@@ -9,8 +12,8 @@ function corsHeaders(origin: string | null): Headers {
     "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info",
     "Vary": "Origin",
   });
-  if (origin === ALLOWED_ORIGIN) {
-    headers.set("Access-Control-Allow-Origin", ALLOWED_ORIGIN);
+  if (origin && ALLOWED_ORIGINS.has(origin)) {
+    headers.set("Access-Control-Allow-Origin", origin);
   }
   return headers;
 }
@@ -24,7 +27,7 @@ Deno.serve(async (req: Request) => {
   const origin = req.headers.get("origin");
   const headers = corsHeaders(origin);
 
-  if (origin && origin !== ALLOWED_ORIGIN) {
+  if (origin && !ALLOWED_ORIGINS.has(origin)) {
     return jsonResponse({ error: "Origem não permitida." }, 403, headers);
   }
   if (req.method === "OPTIONS") return new Response(null, { status: 204, headers });
