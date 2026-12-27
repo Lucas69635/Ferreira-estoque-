@@ -921,6 +921,23 @@ async function juninhoReply(raw){
   }
   juninhoShowMovementConfirmation(op);return;
  }
+ // Consulta por câmara: também entende pedidos informais como "separe eles por câmaras".
+ if(/\b(cam(ara|aras)|fria|freezer)\b/.test(q) &&
+    /\b(separe|separar|separado|separados|separada|separadas|divida|dividir|organize|organizar|lista|listar|mostra|mostrar|produtos|estoque|saldo|eles|cadastrados)\b/.test(q) &&
+    !juninhoFindProduct(q)){
+  const activeProducts=products.filter(p=>p.ativo!==false).sort((a,b)=>String(a.nome).localeCompare(String(b.nome),"pt-BR"));
+  const {data,error}=await client.from("estoque").select("produto_id,quantidade,camara_id");
+  if(error){juninhoSay("Não consegui separar os produtos por câmara agora. Tente novamente.");return;}
+  const sections=chambers.map(c=>{
+   const items=activeProducts.map(p=>{
+    const amount=(data||[]).filter(x=>Number(x.produto_id)===Number(p.id)&&Number(x.camara_id)===Number(c.id)).reduce((sum,x)=>sum+Number(x.quantidade||0),0);
+    return "• "+p.nome+": "+amount.toLocaleString("pt-BR",{maximumFractionDigits:3})+" "+(p.unidade_base||"unidade");
+   });
+   return c.nome+"\\n"+(items.length?items.join("\\n"):"Nenhum produto cadastrado.");
+  });
+  juninhoSay("Produtos separados por câmara:\\n\\n"+sections.join("\\n\\n"));
+  return;
+ }
  if(/\b(produtos|cadastrados|lista|catalogo)\b/.test(q)){
   const activeProducts=products.filter(p=>p.ativo!==false).sort((a,b)=>String(a.nome).localeCompare(String(b.nome),"pt-BR"));
   juninhoSay("Produtos ativos cadastrados ("+activeProducts.length+"):\n"+(activeProducts.length?activeProducts.map((p,i)=>(i+1)+". "+p.nome+" ("+(p.unidade_base||"unidade")+")").join("\n"):"Nenhum produto ativo cadastrado."));
