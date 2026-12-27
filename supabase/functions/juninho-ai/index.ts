@@ -4,7 +4,7 @@ const ALLOWED_ORIGINS = new Set([
   "https://tiny-druid-caa037.netlify.app",
   "https://deploy-preview-14--tiny-druid-caa037.netlify.app",
 ]);
-const MODEL = "gpt-4.1-nano";
+const MODEL = "gpt-5.6-luna";
 
 function corsHeaders(origin: string | null): Headers {
   const headers = new Headers({
@@ -101,7 +101,8 @@ Deno.serve(async (req: Request) => {
         model: MODEL,
         instructions,
         input: `Mensagem do usuário:\n${message.trim()}\n\nContexto de estoque (JSON):\n${inventoryJson}`,
-        max_output_tokens: 120,
+        reasoning: { effort: "none" },
+        max_output_tokens: 160,
         store: false,
       }),
     });
@@ -110,7 +111,21 @@ Deno.serve(async (req: Request) => {
   }
 
   if (!openaiResponse.ok) {
-    console.error("OpenAI Responses API returned status", openaiResponse.status);
+    let diagnostic: { type?: string; code?: string; message?: string } = {};
+    try {
+      const errorBody = await openaiResponse.json();
+      const apiError = errorBody?.error;
+      if (apiError && typeof apiError === "object") {
+        diagnostic = {
+          type: typeof apiError.type === "string" ? apiError.type : undefined,
+          code: typeof apiError.code === "string" ? apiError.code : undefined,
+          message: typeof apiError.message === "string" ? apiError.message.slice(0, 300) : undefined,
+        };
+      }
+    } catch {
+      // Keep the response generic if the upstream error body is not JSON.
+    }
+    console.error("OpenAI Responses API error", JSON.stringify({ status: openaiResponse.status, ...diagnostic }));
     return jsonResponse({ error: "O serviço de IA não conseguiu processar a solicitação." }, 502, headers);
   }
 
