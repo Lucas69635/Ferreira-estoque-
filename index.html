@@ -901,8 +901,8 @@ async function juninhoReply(raw){
  const q=normalizeText(raw);
  if(await juninhoHistoryReply(q))return;
  if(!q)return;
- if(/\b(oi|ola|bom dia|boa tarde|boa noite)\b/.test(q)){juninhoSay("Oi! Tudo certo? Pode falar do seu jeito. Eu consulto o estoque e preparo entrada, saída, perda e transferência. Antes de mexer no estoque, confirmo com você.");return;}
- if(/\b(ajuda|o que voce faz|como funciona)\b/.test(q)){juninhoSay("Posso consultar produtos e saldos e preparar movimentações. Exemplos: “adicionar 3 kg de acém na câmara fria 1”, “retirar 2 kg de acém da câmara fria 1”, “registrar perda de 1 kg de acém na câmara fria 1” ou “transferir 3 kg de acém da câmara fria 1 para a câmara fria 2”. Vou pedir confirmação antes de gravar. As permissões do seu usuário continuam valendo.");return;}
+ if(/^\s*(oi|ola|bom dia|boa tarde|boa noite)[!. ]*$/i.test(q)){juninhoSay("Oi! Tudo certo? Pode falar do seu jeito.");return;}
+ if(/\b(ajuda|o que voce faz|o que consegue fazer|como funciona)\b/.test(q)){juninhoSay("Posso consultar produtos e saldos e preparar movimentações. Exemplos: “adicionar 3 kg de acém na câmara fria 1”, “retirar 2 kg de acém da câmara fria 1”, “registrar perda de 1 kg de acém na câmara fria 1” ou “transferir 3 kg de acém da câmara fria 1 para a câmara fria 2”. Vou pedir confirmação antes de gravar. As permissões do seu usuário continuam valendo.");return;}
  if(juninhoPendingMovement){juninhoSay("Você já tem uma movimentação aguardando confirmação. Confirme ou cancele antes de preparar outra.");return;}
  // Retoma a movimentação quando a pessoa responde apenas com o nome da câmara.
  if(juninhoAwaitingMovement){
@@ -961,6 +961,24 @@ async function juninhoReply(raw){
    return p.nome+": "+total.toLocaleString("pt-BR",{maximumFractionDigits:3})+" "+unit;
   });
   juninhoSay("Resumo geral do estoque ("+activeProducts.length+" produtos):\n"+(lines.length?lines.join("\n"):"Nenhum produto ativo cadastrado.")+"\nOs saldos estão separados por unidade de medida.");
+  return;
+ }
+ // Consulta rápida de todos os produtos separados por câmara, sem depender da IA.
+ if(/\b(quantidade|saldo|estoque|produtos)\b/.test(q) &&
+    /\b(cada|por|em cada|por camara|em cada camara)\b/.test(q) &&
+    /\b(cam(ara|aras)|fria|freezer)\b/.test(q) &&
+    !juninhoFindProduct(q)){
+  const activeProducts=products.filter(p=>p.ativo!==false);
+  const {data,error}=await client.from("estoque").select("produto_id,quantidade,camara_id");
+  if(error){juninhoSay("Não consegui consultar os saldos por câmara agora.");return;}
+  const lines=activeProducts.map(p=>{
+   const perChamber=chambers.map(c=>{
+    const amount=(data||[]).filter(x=>Number(x.produto_id)===Number(p.id)&&Number(x.camara_id)===Number(c.id)).reduce((sum,x)=>sum+Number(x.quantidade||0),0);
+    return c.nome+": "+amount.toLocaleString("pt-BR",{maximumFractionDigits:3})+" "+(p.unidade_base||"unidade");
+   });
+   return p.nome+" — "+perChamber.join(" | ");
+  });
+  juninhoSay("Estoque por produto e câmara:\\n"+(lines.length?lines.join("\\n"):"Nenhum produto ativo cadastrado."));
   return;
  }
  const product=juninhoFindProduct(q);
