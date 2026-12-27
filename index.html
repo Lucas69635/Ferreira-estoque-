@@ -916,10 +916,13 @@ async function juninhoReply(raw){
  }
  const registrationMatch=q.match(/\b(?:cadastrar|cadastre|cadastro|registrar|registre)\b(?:\s+(?:o|a|um|uma|produto))?\s+(.+)/);
  if(registrationMatch){
-  const productName=registrationMatch[1].replace(/\b(no estoque|no sistema|pra mim|para mim)\b/g,"").trim().replace(/^(o|a|um|uma)\s+/,"");
+  let productName=registrationMatch[1].replace(/\b(no estoque|no sistema|pra mim|para mim)\b/g,"").trim().replace(/^(o|a|um|uma)\s+/,"");
+  // Quantidade/unidade pertencem à entrada de estoque, não ao nome do produto.
+  productName=productName.replace(/\s+\d+(?:[.,]\d+)?\s*(kg|quilo|quilos|g|grama|gramas|caixa|caixas|unidade|unidades|pacote|pacotes)?\s*$/,"").trim();
+  const canonicalName=/^(maca|massa) de peito$/.test(productName)?"Maçã de peito":productName.replace(/\b\w/g,ch=>ch.toUpperCase());
   if(productName && !/^(produto|um produto|uma produto)$/.test(productName)){
    document.querySelector('[data-tab="products"]')?.click();
-   $("prodName").value=productName.replace(/\b\w/g,ch=>ch.toUpperCase());
+   $("prodName").value=canonicalName;
    $("prodName").focus();
    juninhoSay("Claro! Já deixei “"+$("prodName").value+"” no campo Nome do produto da aba Cadastro. Confira a unidade, categoria e estoque mínimo e toque em Salvar produto. Não gravei nada ainda. Depois lançamos a entrada com sua confirmação.");
    return;
