@@ -903,6 +903,20 @@ async function juninhoReply(raw){
  if(!q)return;
  if(/^\s*(oi|ola|bom dia|boa tarde|boa noite)[!. ]*$/i.test(q)){juninhoSay("Oi! Tudo certo? Pode falar do seu jeito.");return;}
  if(/\b(ajuda|o que voce faz|o que consegue fazer|como funciona)\b/.test(q)){juninhoSay("Posso consultar produtos e saldos e preparar movimentações. Exemplos: “adicionar 3 kg de acém na câmara fria 1”, “retirar 2 kg de acém da câmara fria 1”, “registrar perda de 1 kg de acém na câmara fria 1” ou “transferir 3 kg de acém da câmara fria 1 para a câmara fria 2”. Vou pedir confirmação antes de gravar. As permissões do seu usuário continuam valendo.");return;}
+ // Cadastro de produto é diferente de movimentação: preencher o formulário, sem salvar automaticamente.
+ const registrationMatch=q.match(/\\b(?:cadastrar|cadastre|cadastro|registrar|registre)\\b(?:\\s+(?:o|a|um|uma|produto))?\\s+(.+)/);
+ if(registrationMatch){
+  const productName=registrationMatch[1].replace(/\\b(no estoque|no sistema|pra mim|para mim)\\b/g,"").trim();
+  if(productName && !/^(produto|um produto|uma produto)$/.test(productName)){
+   document.querySelector('[data-tab="products"]')?.click();
+   $("prodName").value=productName.replace(/\\b\\w/g,ch=>ch.toUpperCase());
+   $("prodName").focus();
+   juninhoSay("Claro! Já deixei “"+$("prodName").value+"” no campo Nome do produto da aba Cadastro. Confira a unidade, categoria e estoque mínimo e toque em Salvar produto. Não gravei nada ainda. Depois voltamos para lançar a entrada com sua confirmação.");
+   return;
+  }
+  juninhoSay("Claro! Abra a aba Cadastro, informe o nome, escolha a unidade e toque em Salvar produto. Não vou cadastrar sem você conferir e salvar.");
+  return;
+ }
  if(juninhoPendingMovement){juninhoSay("Você já tem uma movimentação aguardando confirmação. Confirme ou cancele antes de preparar outra.");return;}
  // Retoma a movimentação quando a pessoa responde apenas com o nome da câmara.
  if(juninhoAwaitingMovement){
