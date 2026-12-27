@@ -786,7 +786,7 @@ function juninhoFindProduct(q){
  return matches[0].p;
 }
 function juninhoFindChamber(q,excludeId=null){
- const normalized=normalizeText(q).replace(/\b(cama|camera)\s+fria\b/g,"camara fria").replace(/\b(um|uma)\b/g,"1").replace(/\b(dois|duas)\b/g,"2").replace(/\b(uma|um)\s+fria\s*(\d+)\b/g,"camara fria $2");
+ const normalized=normalizeText(q).replace(/\b(camera|cameras|cama)\b/g,"camara").replace(/\bcam[aã]ra\s+fria\b/g,"camara fria").replace(/\b(um|uma)\b/g,"1").replace(/\b(dois|duas)\b/g,"2").replace(/\b(uma|um)\s+fria\s*(\d+)\b/g,"camara fria $2");
  const matches=chambers.filter(c=>c.id!==excludeId).map(c=>({c,index:normalized.indexOf(normalizeText(c.nome))})).filter(x=>x.index>=0).sort((a,b)=>a.index-b.index);
  if(matches.length)return matches[0].c;
  const numbered=normalized.match(/\bcamara(?: fria)?\s*(\d+)\b/);
@@ -914,7 +914,7 @@ async function juninhoReply(raw){
  if(!q)return;
  if(/^\s*(oi|ola|bom dia|boa tarde|boa noite)[!. ]*$/i.test(q)){juninhoSay("Oi! Tudo certo? Pode falar do seu jeito.");return;}
  if(/\b(ajuda|o que voce faz|o que voce consegue fazer|o que consegue fazer|me passa tudo que voce consegue fazer|tudo que voce consegue fazer|tudo que voce faz|quais funcoes|como funciona)\b/.test(q)){juninhoSay("Eu sou o Juninho, assistente do açougue. Posso: consultar a quantidade de um produto; mostrar todos os produtos cadastrados; separar os saldos por câmara; consultar o estoque total ou de uma câmara específica; consultar as movimentações de hoje, de ontem ou o histórico; ajudar a preparar entrada, saída, perda e transferência; e orientar você no cadastro. Para movimentações, confiro o saldo e mostro uma tela de confirmação antes de registrar. Não cadastro nem altero estoque sozinho. Também posso responder dúvidas sobre o uso do aplicativo.");return;}
- if(/\b(tudo que posso fazer no aplicativo|o que posso fazer no aplicativo|funcoes do aplicativo|funcoes do app|o que tem no aplicativo|o que o aplicativo faz)\b/.test(q)){
+ if((/\b(tudo que posso fazer no aplicativo|o que posso fazer no aplicativo|funcoes do aplicativo|funcoes do app|o que tem no aplicativo|o que o aplicativo faz)\b/.test(q)) || (/\b(aplicativo|app)\b/.test(q) && /\b(tudo|pode|posso|consegue|fazer|funcoes|tem|oferece)\b/.test(q))){
   juninhoSay("No aplicativo Supermercado Ferreira você pode: acompanhar o painel e os saldos do estoque; cadastrar e consultar produtos e categorias; registrar entradas, saídas e perdas; transferir produtos entre as câmaras; abrir os detalhes de cada câmara; consultar o histórico de movimentações; filtrar o estoque por câmara; atualizar os dados; imprimir ou gerar o relatório em PDF; e usar o Juninho para consultas e para preparar movimentações com confirmação. Algumas opções dependem da sua permissão de acesso.");
   return;
  }
