@@ -933,7 +933,7 @@ async function juninhoReply(raw){
     const amount=(data||[]).filter(x=>Number(x.produto_id)===Number(p.id)&&Number(x.camara_id)===Number(c.id)).reduce((sum,x)=>sum+Number(x.quantidade||0),0);
     return "• "+p.nome+": "+amount.toLocaleString("pt-BR",{maximumFractionDigits:3})+" "+(p.unidade_base||"unidade");
    });
-   return c.nome+"\\n"+(items.length?items.join("\\n"):"Nenhum produto cadastrado.");
+   return c.nome+"\n"+(items.length?items.join("\n"):"Nenhum produto cadastrado.");
   });
   juninhoSay("Produtos separados por câmara:\\n\\n"+sections.join("\\n\\n"));
   return;
