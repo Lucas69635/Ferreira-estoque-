@@ -930,9 +930,18 @@ async function juninhoReply(raw){
     const category=categories.find(x=>x.ativa!==false && (normalizeText(x.nome)===wanted || (wanted.startsWith("bovin")&&normalizeText(x.nome).startsWith("bovin"))));
     if(category) $("prodCategory").value=String(category.id);
    }
+   // Unidade, estoque mínimo e quantidade inicial informados na mesma frase.
+   if(/\\b(kg|quilo|quilos|kl|quilo[s]?)\\b/.test(q)) $("prodUnit").value=units.find(x=>/^kg$/i.test(x.codigo))?.codigo||$("prodUnit").value;
+   const minMatch=q.match(/\\b(?:estoque minimo|minimo)\\s*(?:de)?\\s*(\\d+(?:[.,]\\d+)?)\\s*(kg|quilo|quilos|kl)?/);
+   if(minMatch) $("prodMin").value=minMatch[1].replace(",",".");
+   const initialMatch=q.match(/\\bquantidade\\s*(?:inicial)?\\s*(?:de)?\\s*(\\d+(?:[.,]\\d+)?)\\s*(kg|quilo|quilos|kl)?/);
+   if(initialMatch) $("prodInitialQty").value=initialMatch[1].replace(",",".");
+   const chamberMention=juninhoFindChamber(q);
+   if(chamberMention) $("prodInitialChamber").value=String(chamberMention.id);
    $("prodName").focus();
    const categoryText=$("prodCategory").selectedOptions?.[0]?.textContent;
-   juninhoSay("Claro! Deixei “"+$("prodName").value+"” no nome"+(categoryText&&categoryText!=="Sem categoria"?" e selecionei a categoria "+categoryText:"")+". Confira os dados e toque em Salvar produto. Não gravei nada ainda.");
+   const needsChamber=!!initialMatch&&!chamberMention;
+   juninhoSay("Deixei “"+$("prodName").value+"” no cadastro"+(categoryText&&categoryText!=="Sem categoria"?", categoria "+categoryText:"")+(minMatch?", estoque mínimo "+minMatch[1]+" kg":"")+(initialMatch?", quantidade inicial "+initialMatch[1]+" kg":"")+". "+(needsChamber?"Em qual câmara devo colocar essa quantidade inicial: Câmara fria 1 ou Câmara fria 2?":"Confira os campos e toque em Salvar produto. Não gravei nada ainda."));
    return;
   }
   juninhoSay("Claro! Abra a aba Cadastro, informe o nome, escolha a unidade e toque em Salvar produto. Não vou cadastrar sem você conferir e salvar.");
