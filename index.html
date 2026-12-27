@@ -922,7 +922,7 @@ async function juninhoReply(raw){
   juninhoShowMovementConfirmation(op);return;
  }
  // Consulta por câmara: também entende pedidos informais como "separe eles por câmaras".
- if(/\b(cam(ara|aras)|fria|freezer)\b/.test(q) &&
+ if(/\b(cam(ar|er)(a|as)|fria|freezer)\b/.test(q) &&
     /\b(separe|separar|separado|separados|separada|separadas|divida|dividir|organize|organizar|lista|listar|mostra|mostrar|produtos|estoque|saldo|eles|cadastrados)\b/.test(q) &&
     !juninhoFindProduct(q)){
   const activeProducts=products.filter(p=>p.ativo!==false).sort((a,b)=>String(a.nome).localeCompare(String(b.nome),"pt-BR"));
