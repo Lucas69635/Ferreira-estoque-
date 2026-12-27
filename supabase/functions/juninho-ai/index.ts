@@ -22,8 +22,8 @@ Deno.serve(async (req: Request) => {
 
   try {
     const { message, inventory } = await req.json();
-    if (typeof message !== "string" || !message.trim() || message.length > 600) {
-      return new Response(JSON.stringify({ error: "Mensagem vazia ou muito longa." }), {
+    if (typeof message !== "string" || !message.trim() || message.length > 8000) {
+      return new Response(JSON.stringify({ error: "Mensagem vazia ou muito longa (limite de 8000 caracteres)." }), {
         status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
@@ -44,7 +44,7 @@ Deno.serve(async (req: Request) => {
         "Content-Type": "application/json",
       },
       body: JSON.stringify({
-        model: Deno.env.get("OPENAI_MODEL") || "gpt-6-luna",
+        model: "gpt-4.1-mini",
         instructions: [
           "Você é Juninho, assistente do açougue do Supermercado Ferreira. Fale em português brasileiro, de forma natural, simpática, simples e objetiva.",
           "Ajude com dúvidas gerais e interprete perguntas sobre os dados de estoque enviados.",
