@@ -213,7 +213,7 @@ th{position:sticky;top:0}
 <button id="juninhoLaunch" class="juninho-launch" type="button">🤖 Juninho</button>
 <section id="juninhoPanel" class="juninho-panel hidden" aria-label="Assistente Juninho">
  <header class="juninho-head"><div><strong>🤖 Juninho</strong><small>Assistente do açougue · consultas e movimentações com confirmação</small></div><div style="display:flex;gap:6px;align-items:center"><button id="juninhoVoiceToggle" type="button" aria-pressed="true" style="background:#ffffff20;color:white;border:1px solid #ffffff55;border-radius:9px;padding:7px 9px;font-size:12px">🔊 Voz ligada</button><button id="juninhoWakeToggle" type="button" aria-pressed="false" style="background:#ffffff20;color:white;border:1px solid #ffffff55;border-radius:9px;padding:7px 9px;font-size:12px">🎧 Ativar escuta</button><button id="juninhoClose" type="button" aria-label="Fechar" style="background:transparent;color:white;border:0;font-size:22px">×</button></div></header>
- <div style="padding:0 12px 8px"><small id="juninhoWakeStatus" class="muted">A escuta por voz fica desligada até você ativar.</small></div><div id="juninhoVoiceSettings" class="panel hidden" style="margin:10px;padding:12px;background:#f5faf6"><strong>🎙️ Personalizar voz</strong><p class="muted" style="margin:5px 0 8px">Escolha uma voz instalada no aparelho. As opções dependem do Android e do navegador.</p><select id="juninhoVoiceSelect" aria-label="Voz do Juninho" style="width:100%;margin-bottom:8px"><option value="">Carregando vozes…</option></select><button id="juninhoVoiceTest" type="button" style="background:#075b32;color:white;border:0;border-radius:9px;padding:9px 12px">Testar voz</button></div>
+ <div style="padding:0 12px 8px"><small id="juninhoWakeStatus" class="muted">A escuta por voz fica desligada até você ativar.</small></div><div id="juninhoVoiceSettings" class="panel hidden" style="margin:10px;padding:12px;background:#f5faf6"><strong>🎙️ Personalizar voz</strong><p class="muted" style="margin:5px 0 8px">Escolha se o Juninho deve falar com voz masculina ou feminina. As vozes reais disponíveis dependem do Android.</p><label for="juninhoVoiceGender" style="display:block;font-size:13px;margin:5px 0">Tipo de voz</label><select id="juninhoVoiceGender" aria-label="Tipo de voz" style="width:100%;margin-bottom:8px"><option value="male">Masculina</option><option value="female">Feminina</option><option value="auto">Automática</option></select><label for="juninhoVoiceSelect" style="display:block;font-size:13px;margin:5px 0">Voz disponível no aparelho</label><select id="juninhoVoiceSelect" aria-label="Voz instalada" style="width:100%;margin-bottom:8px"><option value="">Carregando vozes…</option></select><button id="juninhoVoiceTest" type="button" style="background:#075b32;color:white;border:0;border-radius:9px;padding:9px 12px">Testar voz</button></div>
  <div id="juninhoMessages" class="juninho-messages"><div class="juninho-msg bot">Oi! Sou o Juninho. 👋<br>Posso consultar saldos e preparar movimentações com sua confirmação. Experimente: “quanto tem de acém?”</div></div>
  <form id="juninhoForm" class="juninho-compose"><textarea id="juninhoInput" rows="3" lang="pt-BR" dir="ltr" inputmode="text" enterkeyhint="send" autocomplete="off" autocapitalize="sentences" spellcheck="true" placeholder="Digite sua mensagem..." aria-label="Mensagem para Juninho"></textarea><button id="juninhoVoice" class="voice" type="button" title="Falar">🎙️</button><button type="submit">Enviar</button></form>
 </section>
@@ -616,24 +616,30 @@ let juninhoVoiceEnabled=true;
 const juninhoVoiceToggle=$("juninhoVoiceToggle");
 let juninhoSelectedVoiceURI="";
 try{juninhoSelectedVoiceURI=localStorage.getItem("ferreira_juninho_voice_uri")||"";}catch(e){}
+const juninhoMaleVoicePattern=/(male|mascul|homem|antonio|antônio|daniel|felipe|joao|joão|paulo|ricardo|henrique|guilherme|mateus|matheus|rafael|thiago|bruno|carlos|andre|andré)/i;
+const juninhoFemaleVoicePattern=/(female|femin|woman|mulher|maria|ana|luciana|camila|fernanda|juliana|mariana|beatriz|helena|sofia|vit[oó]ria|carolina|isabela|clara)/i;
+let juninhoVoiceGender="male";
+try{juninhoVoiceGender=localStorage.getItem("ferreira_juninho_voice_gender")||"male";}catch(e){}
 function juninhoVoiceList(){
  if(!("speechSynthesis" in window))return [];
  return window.speechSynthesis.getVoices().filter(v=>/^pt(-|_)/i.test(v.lang));
 }
 function juninhoFillVoiceOptions(){
- const select=$("juninhoVoiceSelect");if(!select)return;
- const voices=juninhoVoiceList();
- select.innerHTML="";
- if(!voices.length){const opt=document.createElement("option");opt.value="";opt.textContent="Nenhuma voz em português encontrada";select.appendChild(opt);return;}
- const malePattern=/(male|mascul|homem|antonio|antônio|daniel|felipe|joao|joão|paulo|ricardo|henrique|guilherme|mateus|matheus|rafael|thiago|bruno|carlos|andre|andré)/i;
+ const select=$("juninhoVoiceSelect"),gender=$("juninhoVoiceGender");if(!select||!gender)return;
+ gender.value=juninhoVoiceGender;
+ const all=juninhoVoiceList();select.innerHTML="";
+ if(!all.length){const opt=document.createElement("option");opt.value="";opt.textContent="Nenhuma voz em português encontrada";select.appendChild(opt);return;}
+ const classify=v=>juninhoMaleVoicePattern.test(v.name)?"male":juninhoFemaleVoicePattern.test(v.name)?"female":"unknown";
+ let voices=juninhoVoiceGender==="auto"?all:all.filter(v=>classify(v)===juninhoVoiceGender);
+ if(!voices.length)voices=all;
  voices.sort((a,b)=>{
-  const am=malePattern.test(a.name)?0:1,bm=malePattern.test(b.name)?0:1;
+  const target=juninhoVoiceGender==="male"?juninhoMaleVoicePattern:juninhoVoiceGender==="female"?juninhoFemaleVoicePattern:null;
+  const am=target&&target.test(a.name)?0:1,bm=target&&target.test(b.name)?0:1;
   if(am!==bm)return am-bm;
   return (/^pt[-_]BR$/i.test(b.lang)?1:0)-(/^pt[-_]BR$/i.test(a.lang)?1:0);
  });
  voices.forEach(v=>{const opt=document.createElement("option");opt.value=v.voiceURI;opt.textContent=v.name+" ("+v.lang+")";select.appendChild(opt);});
- const saved=voices.find(v=>v.voiceURI===juninhoSelectedVoiceURI);
- const preferred=saved||voices.find(v=>malePattern.test(v.name)&&/^pt[-_]BR$/i.test(v.lang))||voices.find(v=>malePattern.test(v.name))||voices.find(v=>/^pt[-_]BR$/i.test(v.lang))||voices[0];
+ const saved=voices.find(v=>v.voiceURI===juninhoSelectedVoiceURI),preferred=saved||voices[0];
  select.value=preferred.voiceURI;juninhoSelectedVoiceURI=preferred.voiceURI;
  try{localStorage.setItem("ferreira_juninho_voice_uri",juninhoSelectedVoiceURI);}catch(e){}
 }
@@ -648,11 +654,16 @@ function juninhoSpeak(text,afterSpeak){
  const clean=String(text).replace(/[🤖😊👋🎙️🔊🔇]/g,"").replace(/\s+/g," ").trim();if(!clean){done();return;}
  const voices=synth.getVoices();
  const voice=voices.find(v=>v.voiceURI===juninhoSelectedVoiceURI)||voices.find(v=>/^pt[-_]BR$/i.test(v.lang))||voices.find(v=>/^pt(-|_)/i.test(v.lang));
- const utterance=new SpeechSynthesisUtterance(clean);utterance.lang="pt-BR";utterance.rate=0.92;utterance.pitch=0.9;
+ const utterance=new SpeechSynthesisUtterance(clean);utterance.lang="pt-BR";utterance.rate=0.92;utterance.pitch=juninhoVoiceGender==="male"?0.78:juninhoVoiceGender==="female"?1.12:0.95;
  if(voice)utterance.voice=voice;
  utterance.onend=done;utterance.onerror=done;
  synth.speak(utterance);
 }
+$("juninhoVoiceGender").onchange=()=>{
+ juninhoVoiceGender=$("juninhoVoiceGender").value;
+ try{localStorage.setItem("ferreira_juninho_voice_gender",juninhoVoiceGender);}catch(e){}
+ juninhoFillVoiceOptions();
+};
 $("juninhoVoiceSelect").onchange=()=>{
  juninhoSelectedVoiceURI=$("juninhoVoiceSelect").value;
  try{localStorage.setItem("ferreira_juninho_voice_uri",juninhoSelectedVoiceURI);}catch(e){}
