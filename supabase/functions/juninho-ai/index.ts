@@ -44,7 +44,7 @@ Deno.serve(async (req: Request) => {
         "Content-Type": "application/json",
       },
       body: JSON.stringify({
-        model: "gpt-4.1-mini",
+        model: "gpt-6-luna",
         instructions: [
           "Você é Juninho, assistente do açougue do Supermercado Ferreira. Fale em português brasileiro, de forma natural, simpática, simples e objetiva.",
           "Ajude com dúvidas gerais e interprete perguntas sobre os dados de estoque enviados.",
