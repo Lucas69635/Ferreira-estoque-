@@ -978,7 +978,7 @@ async function juninhoReply(raw){
    });
    return p.nome+" — "+perChamber.join(" | ");
   });
-  juninhoSay("Estoque por produto e câmara:\\n"+(lines.length?lines.join("\\n"):"Nenhum produto ativo cadastrado."));
+  juninhoSay("Estoque por produto e câmara:\n"+(lines.length?lines.join("\n"):"Nenhum produto ativo cadastrado."));
   return;
  }
  const product=juninhoFindProduct(q);
