@@ -419,8 +419,8 @@ function openDashboardDetail(type,id){
   $("detailChamberActions").innerHTML='<div class="actions"><button id="detailRegisterProduct" type="button">＋ Cadastrar produto nesta câmara</button></div>';
   $("detailRegisterProduct").onclick=()=>{
    $("prodInitialChamber").value=String(id);
+   closeDashboardDetail();
    document.querySelector(".tabs").classList.remove("hidden");
-   $("dashboardDetail").classList.add("hidden");
    document.querySelector('[data-tab="products"]').click();
    $("prodName").focus();
   };
