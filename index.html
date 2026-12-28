@@ -768,7 +768,9 @@ function normalizeText(s){return String(s||"").normalize("NFD").replace(/[\u0300
 let juninhoPendingMovement=null;
 let juninhoAwaitingMovement=null;
 function juninhoFindProduct(q){
- const text=normalizeText(q).replace(/\b(massinha de peido|massinha de peito|massa de peido|massa de peito|massa de espelho|massa de peso|maca de peso)\b/g,"maca de peito");
+ let text=normalizeText(q).replace(/\b(massinha de peido|massinha de peito|massa de peido|massa de peito|massa de espelho|massa de peso|maca de peso)\b/g,"maca de peito");
+ // Corrige erros frequentes da transcrição de voz para Acém, somente quando esse produto existe.
+ if(products.some(p=>normalizeText(p.nome)==="acem"))text=text.replace(/\b(acento|assento)\b/g,"acem");
  const exact=products.find(p=>{const n=normalizeText(p.nome);return n&&text.includes(n);});
  if(exact)return exact;
  // Aceita nome abreviado quando um termo relevante identifica apenas um produto.
