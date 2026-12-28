@@ -400,7 +400,8 @@ function closeDashboardDetail(){
  $("dashboardDetail").classList.add("hidden");
  $("dashboardIntro").classList.remove("hidden");$("dashboardStats").parentElement.classList.remove("hidden");
  document.querySelector(".tabs").classList.remove("hidden");
- document.querySelectorAll("#tab-stock,#tab-products,#tab-movement,#tab-chambers,#tab-history").forEach(x=>x.classList.remove("hidden"));
+ document.querySelectorAll("#tab-stock,#tab-products,#tab-movement,#tab-chambers,#tab-history").forEach(x=>x.classList.add("hidden"));
+ $("tab-stock").classList.remove("hidden");
 }
 function openDashboardDetail(type,id){
  const panel=$("dashboardDetail"),title=$("detailTitle"),desc=$("detailDescription"),head=$("detailHead"),body=$("detailRows");
@@ -439,10 +440,7 @@ function renderChamberCards(stockRows=[]){
   return `<button class="chamber-card" type="button" data-open-chamber="${c.id}"><strong>❄️ ${escapeHtml(c.nome)}</strong><small>${escapeHtml(c.descricao||"Ver todos os produtos armazenados nesta câmara")}</small><span>${positive} produto(s) com saldo · Abrir câmara →</span></button>`;
  }).join("");
  host.querySelectorAll("[data-open-chamber]").forEach(btn=>btn.onclick=()=>{
-  $("stockChamber").value=btn.dataset.openChamber;
-  chamberEntryProductId=null;$("chamberEntrySearch").value="";$("chamberEntryDetails").classList.add("hidden");$("chamberEntryMissing").classList.add("hidden");
-  loadStock().catch(e=>message(e.message,true));
-  $("tab-stock").scrollIntoView({behavior:"smooth",block:"start"});
+  openDashboardDetail("chamber",btn.dataset.openChamber);
  });
 }
 async function loadStock(){
