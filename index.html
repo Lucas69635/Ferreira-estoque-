@@ -618,13 +618,13 @@ let juninhoSelectedVoiceURI="";
 try{juninhoSelectedVoiceURI=localStorage.getItem("ferreira_juninho_voice_uri")||"";}catch(e){}
 const juninhoMaleVoicePattern=/(male|mascul|homem|antonio|antônio|daniel|felipe|joao|joão|paulo|ricardo|henrique|guilherme|mateus|matheus|rafael|thiago|bruno|carlos|andre|andré)/i;
 const juninhoFemaleVoicePattern=/(female|femin|woman|mulher|maria|ana|luciana|camila|fernanda|juliana|mariana|beatriz|helena|sofia|vit[oó]ria|carolina|isabela|clara)/i;
-let juninhoVoiceGender="auto";
+let juninhoVoiceGender="male";
 try{
- if(localStorage.getItem("ferreira_juninho_voice_device_default_v2")!=="1"){
-  juninhoVoiceGender="auto";juninhoSelectedVoiceURI="";
-  localStorage.setItem("ferreira_juninho_voice_gender","auto");
+ if(localStorage.getItem("ferreira_juninho_voice_male_default_v3")!=="1"){
+  juninhoVoiceGender="male";juninhoSelectedVoiceURI="";
+  localStorage.setItem("ferreira_juninho_voice_gender","male");
   localStorage.removeItem("ferreira_juninho_voice_uri");
-  localStorage.setItem("ferreira_juninho_voice_device_default_v2","1");
+  localStorage.setItem("ferreira_juninho_voice_male_default_v3","1");
  }else{
   juninhoVoiceGender=localStorage.getItem("ferreira_juninho_voice_gender")||"auto";
  }
@@ -646,6 +646,7 @@ function juninhoFillVoiceOptions(){
  }
  const classify=v=>juninhoMaleVoicePattern.test(v.name)?"male":juninhoFemaleVoicePattern.test(v.name)?"female":"unknown";
  let voices=juninhoVoiceGender==="auto"?all:all.filter(v=>classify(v)===juninhoVoiceGender);
+ // Se o aparelho não informa gênero no nome das vozes, deixa as opções visíveis para seleção manual.
  if(!voices.length)voices=all;
  voices.sort((a,b)=>{
   const ad=a.default?0:1,bd=b.default?0:1;if(ad!==bd)return ad-bd;
