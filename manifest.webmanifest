@@ -11,9 +11,9 @@
   "theme_color": "#075b32",
   "icons": [
     {
-      "src": "./emblema-boi.jpg",
-      "sizes": "any",
-      "type": "image/jpeg",
+      "src": "./emblema-ferreira.svg",
+      "sizes": "512x512",
+      "type": "image/svg+xml",
       "purpose": "any maskable"
     }
   ]
