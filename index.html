@@ -637,7 +637,13 @@ function juninhoFillVoiceOptions(){
  const select=$("juninhoVoiceSelect"),gender=$("juninhoVoiceGender");if(!select||!gender)return;
  gender.value=juninhoVoiceGender;
  const all=juninhoVoiceList();select.innerHTML="";
- if(!all.length){const opt=document.createElement("option");opt.value="";opt.textContent="Aguardando vozes em português do celular…";select.appendChild(opt);return;}
+ // A opção padrão precisa aparecer mesmo antes de o Android entregar a lista de vozes.
+ const deviceOption=document.createElement("option");deviceOption.value="";deviceOption.textContent="Padrão do celular (Android)";select.appendChild(deviceOption);
+ if(!all.length){
+  const opt=document.createElement("option");opt.disabled=true;opt.value="__waiting__";opt.textContent="Vozes instaladas ainda não carregaram";select.appendChild(opt);
+  select.value="";
+  return;
+ }
  const classify=v=>juninhoMaleVoicePattern.test(v.name)?"male":juninhoFemaleVoicePattern.test(v.name)?"female":"unknown";
  let voices=juninhoVoiceGender==="auto"?all:all.filter(v=>classify(v)===juninhoVoiceGender);
  if(!voices.length)voices=all;
@@ -645,7 +651,6 @@ function juninhoFillVoiceOptions(){
   const ad=a.default?0:1,bd=b.default?0:1;if(ad!==bd)return ad-bd;
   return (/^pt[-_]BR$/i.test(b.lang)?1:0)-(/^pt[-_]BR$/i.test(a.lang)?1:0);
  });
- const deviceOption=document.createElement("option");deviceOption.value="";deviceOption.textContent="Padrão do celular";select.appendChild(deviceOption);
  voices.forEach(v=>{const opt=document.createElement("option");opt.value=v.voiceURI;opt.textContent=v.name+" ("+v.lang+")";select.appendChild(opt);});
  const saved=voices.find(v=>v.voiceURI===juninhoSelectedVoiceURI);
  if(saved){select.value=saved.voiceURI;}else{select.value="";juninhoSelectedVoiceURI="";}
