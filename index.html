@@ -39,7 +39,7 @@ label{display:block;font-size:13px;color:#52675a;margin:2px 0 6px;font-weight:65
 @media(max-width:650px){.grid,.statgrid{grid-template-columns:1fr}header{padding:13px 16px;min-height:76px}.brand img{width:48px;height:48px}.brand h1{font-size:17px}main{margin:16px auto;padding:0 12px}.panel{padding:15px;border-radius:15px}.tabs{display:grid;grid-template-columns:repeat(2,1fr);gap:6px}.tabs button{width:100%;padding:9px 5px;font-size:13px}.statgrid{grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}.stat{padding:11px 9px}.stat span{font-size:11px}.stat b{font-size:22px}#loginPanel{margin:30px auto;padding:20px}}
 
 /* Acabamento visual da versão Ferreira */
-.brand-mark{width:56px;height:56px;display:grid;place-items:center;border-radius:17px;background:linear-gradient(145deg,#d8f36a,#a8d83d);color:#064626;font-size:29px;font-weight:950;letter-spacing:-2px;box-shadow:0 4px 14px #001e1240;border:2px solid #ffffff55}
+.brand-mark{width:56px;height:56px;display:block;flex:0 0 56px;object-fit:cover;border-radius:50%;box-shadow:0 4px 14px #001e1240;border:2px solid #ffffff55}
 header{position:relative;overflow:hidden}
 header:after{content:"";position:absolute;width:210px;height:210px;border:1px solid #ffffff18;border-radius:50%;right:7%;top:-135px;pointer-events:none}
 .brand{position:relative;z-index:1}
@@ -101,7 +101,7 @@ th{position:sticky;top:0}
 </style>
 </head>
 <body>
-<header><div class="brand"><div class="brand-mark" aria-label="Ferreira">F</div><div><h1>Supermercado Ferreira</h1><small>CONTROLE DE ESTOQUE · AÇOUGUE</small></div></div><div class="header-actions"><button id="settingsMenuBtn" class="secondary hidden" type="button" aria-label="Configurações" aria-expanded="false">⋮</button><button id="logout" class="secondary hidden" style="width:auto">Sair</button></div></header>
+<header><div class="brand"><img class="brand-mark" src="./icon.svg" alt="Emblema Supermercado Ferreira"><div><h1>Supermercado Ferreira</h1><small>CONTROLE DE ESTOQUE · AÇOUGUE</small></div></div><div class="header-actions"><button id="settingsMenuBtn" class="secondary hidden" type="button" aria-label="Configurações" aria-expanded="false">⋮</button><button id="logout" class="secondary hidden" style="width:auto">Sair</button></div></header>
 <div id="settingsBackdrop" class="settings-backdrop hidden"></div>
 <nav id="settingsMenu" class="settings-menu hidden" aria-label="Configurações">
  <div class="settings-caption">CONFIGURAÇÕES DO AÇOUGUE</div>
