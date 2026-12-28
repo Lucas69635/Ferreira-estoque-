@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+<defs><linearGradient id="g" x2="0" y2="1"><stop stop-color="#fff"/><stop offset="1" stop-color="#eaf7ec"/></linearGradient><linearGradient id="green" x2="1" y2="1"><stop stop-color="#087b35"/><stop offset="1" stop-color="#003d1d"/></linearGradient></defs>
+<rect x="10" y="10" width="492" height="492" rx="66" fill="url(#g)" stroke="#087b35" stroke-width="13"/>
+<path d="M65 180 Q42 89 111 62 Q99 128 172 116 Q256 87 340 116 Q413 128 401 62 Q470 89 447 180 L420 207 Q397 160 351 165 L321 216 Q256 256 191 216 L161 165 Q115 160 92 207Z" fill="url(#green)" stroke="#064d27" stroke-width="7"/>
+<path d="M183 170 Q210 142 256 149 Q302 142 329 170 L313 238 Q287 273 256 276 Q225 273 199 238Z" fill="#064b27" stroke="#fff" stroke-width="7"/>
+<path d="M209 213 Q225 199 240 216 M272 216 Q287 199 303 213" fill="none" stroke="#fff" stroke-width="9" stroke-linecap="round"/>
+<path d="M236 249 Q256 260 276 249" fill="none" stroke="#fff" stroke-width="8" stroke-linecap="round"/>
+<path d="M335 187 L432 205 L412 337 L317 320Z" fill="#fff" stroke="#087b35" stroke-width="12" stroke-linejoin="round"/>
+<path d="M354 177 L420 189 L414 215 L348 203Z" fill="#16a34a" stroke="#075b32" stroke-width="8"/>
+<g fill="none" stroke="#16a34a" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"><path d="M345 243l12 13 22-26 M388 250l27 5 M338 282l12 13 22-26 M381 289l27 5"/></g>
+<path d="M65 322 Q140 276 218 309 Q262 326 294 354 L251 380 L76 373Z" fill="#c91f22" stroke="#8d1116" stroke-width="8"/>
+<path d="M93 331 Q150 301 205 331 M130 354 Q181 333 238 357" fill="none" stroke="#ffd6bd" stroke-width="11" stroke-linecap="round"/>
+<rect x="27" y="360" width="458" height="90" rx="25" fill="url(#green)" stroke="#7bdc21" stroke-width="8"/>
+<text x="256" y="398" font-family="Arial,sans-serif" font-size="29" font-weight="bold" text-anchor="middle" fill="#fff">SUPERMERCADO</text>
+<text x="256" y="439" font-family="Arial,sans-serif" font-size="47" font-weight="900" text-anchor="middle" fill="#fff">FERREIRA</text>
+<text x="256" y="478" font-family="Arial,sans-serif" font-size="22" font-weight="bold" text-anchor="middle" fill="#064b27">Controle de Estoque do Açougue</text>
+</svg>
