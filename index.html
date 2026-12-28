@@ -661,7 +661,9 @@ function juninhoSpeak(text,afterSpeak){
  const synth=window.speechSynthesis;synth.cancel();
  const clean=String(text).replace(/[🤖😊👋🎙️🔊🔇]/g,"").replace(/\s+/g," ").trim();if(!clean){done();return;}
  const voices=synth.getVoices();
- const voice=voices.find(v=>juninhoSelectedVoiceURI&&v.voiceURI===juninhoSelectedVoiceURI)||voices.find(v=>v.default&&/^pt(-|_)/i.test(v.lang))||voices.find(v=>/^pt[-_]BR$/i.test(v.lang))||voices.find(v=>/^pt(-|_)/i.test(v.lang));
+ // Sem voz escolhida manualmente, não definir utterance.voice:
+ // o navegador/Android deve aplicar a voz padrão configurada no aparelho.
+ const voice=juninhoSelectedVoiceURI?voices.find(v=>v.voiceURI===juninhoSelectedVoiceURI):null;
  const utterance=new SpeechSynthesisUtterance(clean);utterance.lang="pt-BR";utterance.rate=0.94;utterance.pitch=1;
  if(voice)utterance.voice=voice;
  utterance.onend=done;utterance.onerror=done;
