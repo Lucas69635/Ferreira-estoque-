@@ -802,7 +802,7 @@ function juninhoParseMovement(raw){
  let tipo=null;
  // Transferência tem prioridade sobre entrada/saída, inclusive com erros comuns de digitação.
  if(/\b(transferir|tranferir|transferencia|mover|movimentar|passar|levar|mandar)\b/.test(q))tipo="transferencia";
- else if(/\b(perda|perdi|estragou|descartar|descarte)\b/.test(q))tipo="perda";
+ else if(/\b(perda|perdas|perca|percas|perdi|estragou|estragada|estragado|descartar|descarte)\b/.test(q))tipo="perda";
  else if(/\bdar\s+baixa\b/.test(q))tipo="saida";
  else if(/\b(retirar|retire|tirar|tire|saida|baixar|consumir)\b/.test(q))tipo="saida";
  else if(/\b(adicionar|adicione|entrada|colocar|coloque|recebi|receber|repor)\b/.test(q))tipo="entrada";
