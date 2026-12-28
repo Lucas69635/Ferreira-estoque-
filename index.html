@@ -63,6 +63,10 @@ th{position:sticky;top:0}
 #loginPanel:before{content:"FERREIRA · ESTOQUE";display:block;color:var(--green2);font-size:11px;font-weight:850;letter-spacing:1.6px;margin-bottom:9px}
 @media(max-width:650px){.brand-mark{width:48px;height:48px;border-radius:14px;font-size:25px}.tabs{top:4px}.stat{min-height:78px}}
 
+.stat-button{font:inherit;text-align:left;cursor:pointer;color:inherit;border:0;width:100%;background:#fff}
+.stat-button small{display:block;color:#087b35;font-weight:800;margin-top:4px}
+.stat-button:active{transform:scale(.99)}
+#dashboardDetail{border-top:4px solid #087b35}
 @media print{header,.tabs,#loginPanel,#notice,#refreshBtn,#reportBtn,.actions button{display:none!important}body{background:#fff}.panel{box-shadow:none;border:0}}
 
 /* Juninho */
@@ -123,14 +127,22 @@ th{position:sticky;top:0}
 </section>
 
 <section id="appPanel" class="hidden">
-<div style="padding:2px 4px 12px"><h2 style="font-size:21px;margin-bottom:4px">Painel do açougue</h2><p class="muted" style="margin:0">Acompanhe os produtos, saldos e movimentações das câmaras.</p></div>
+<div id="dashboardIntro" style="padding:2px 4px 12px"><h2 style="font-size:21px;margin-bottom:4px">Painel do açougue</h2><p class="muted" style="margin:0">Acompanhe os produtos, saldos e movimentações das câmaras.</p></div>
 <div class="panel">
-<div class="statgrid">
-<div class="stat"><span class="muted">Produtos cadastrados</span><b id="productCount">—</b></div>
-<div class="stat"><span class="muted">Câmaras ativas</span><b id="chamberCount">—</b></div>
-<div class="stat"><span class="muted">Itens com estoque</span><b id="stockCount">—</b></div>
+<div class="statgrid" id="dashboardStats">
+<button class="stat stat-button" id="openProductsDetail" type="button"><span class="muted">Produtos cadastrados</span><b id="productCount">—</b><small>Ver produtos →</small></button>
+<button class="stat stat-button" id="openChambersDetail" type="button"><span class="muted">Câmaras ativas</span><b id="chamberCount">—</b><small>Ver câmaras →</small></button>
+<button class="stat stat-button" id="openStockDetail" type="button"><span class="muted">Itens com estoque</span><b id="stockCount">—</b><small>Ver itens →</small></button>
 </div>
 </div>
+<section id="dashboardDetail" class="panel hidden" style="margin-bottom:16px">
+<div class="actions" style="align-items:center;justify-content:space-between">
+<button id="detailBackBtn" class="secondary" type="button">← Voltar ao painel</button>
+</div>
+<h2 id="detailTitle" style="margin-top:12px">Detalhes</h2>
+<p id="detailDescription" class="muted"></p>
+<div class="table-wrap"><table><thead id="detailHead"></thead><tbody id="detailRows"></tbody></table></div>
+</section>
 <div class="tabs">
 <button class="active" data-tab="stock">Estoque</button>
 <button data-tab="products">Cadastro</button>
@@ -384,6 +396,41 @@ async function validateMovementBalance({produto_id,tipo,quantidade,origem_id,des
  }
  return {ok:true};
 }
+function closeDashboardDetail(){
+ $("dashboardDetail").classList.add("hidden");
+ $("dashboardIntro").classList.remove("hidden");$("dashboardStats").parentElement.classList.remove("hidden");
+ document.querySelector(".tabs").classList.remove("hidden");
+ document.querySelectorAll("#tab-stock,#tab-products,#tab-movement,#tab-chambers,#tab-history").forEach(x=>x.classList.remove("hidden"));
+}
+function openDashboardDetail(type,id){
+ const panel=$("dashboardDetail"),title=$("detailTitle"),desc=$("detailDescription"),head=$("detailHead"),body=$("detailRows");
+ $("dashboardIntro").classList.add("hidden");$("dashboardStats").parentElement.classList.add("hidden");
+ document.querySelector(".tabs").classList.add("hidden");
+ document.querySelectorAll("#tab-stock,#tab-products,#tab-movement,#tab-chambers,#tab-history").forEach(x=>x.classList.add("hidden"));
+ panel.classList.remove("hidden");
+ if(type==="chamber"){
+  const chamber=chambers.find(c=>String(c.id)===String(id));if(!chamber)return;
+  title.textContent=chamber.nome;desc.textContent=chamber.descricao||"Produtos armazenados nesta câmara";
+  head.innerHTML="<tr><th>Produto</th><th>Quantidade</th><th>Unidade</th><th>Alerta</th></tr>";
+  const rows=products.map(p=>{const st=cachedStockRows.find(x=>Number(x.produto_id)===Number(p.id)&&Number(x.camara_id)===Number(id));return {p,qty:Number(st?.quantidade||0)};}).filter(x=>x.qty>0);
+  body.innerHTML=rows.map(({p,qty})=>{const low=Number(p.estoque_minimo||0)>0&&qty<=Number(p.estoque_minimo);return "<tr><td>"+escapeHtml(p.nome)+"</td><td>"+qty.toLocaleString("pt-BR",{maximumFractionDigits:3})+"</td><td>"+escapeHtml(p.unidade_base||"")+"</td><td>"+(low?"ESTOQUE BAIXO":"Normal")+"</td></tr>";}).join("")||'<tr><td colspan="4">Nenhum produto com saldo nesta câmara.</td></tr>';
+ }else if(type==="products"){
+  title.textContent="Todos os produtos cadastrados";desc.textContent=products.length+" produto(s) cadastrado(s) no açougue.";
+  head.innerHTML="<tr><th>Produto</th><th>Código</th><th>Unidade</th><th>Estoque total</th></tr>";
+  body.innerHTML=products.map(p=>{const total=cachedStockRows.filter(x=>Number(x.produto_id)===Number(p.id)).reduce((sum,x)=>sum+Number(x.quantidade||0),0);return "<tr><td>"+escapeHtml(p.nome)+"</td><td>"+escapeHtml(p.codigo_barras||"—")+"</td><td>"+escapeHtml(p.unidade_base||"")+"</td><td>"+total.toLocaleString("pt-BR",{maximumFractionDigits:3})+"</td></tr>";}).join("")||'<tr><td colspan="4">Nenhum produto cadastrado.</td></tr>';
+ }else if(type==="stock"){
+  title.textContent="Itens com estoque";desc.textContent="Produtos que possuem saldo em pelo menos uma câmara.";
+  head.innerHTML="<tr><th>Produto</th><th>Câmara</th><th>Quantidade</th><th>Unidade</th></tr>";
+  const rows=cachedStockRows.filter(x=>Number(x.quantidade)>0);
+  body.innerHTML=rows.map(x=>{const p=products.find(y=>Number(y.id)===Number(x.produto_id)),c=chambers.find(y=>Number(y.id)===Number(x.camara_id));return "<tr><td>"+escapeHtml(p?.nome||"Produto")+"</td><td>"+escapeHtml(c?.nome||"Câmara")+"</td><td>"+Number(x.quantidade).toLocaleString("pt-BR",{maximumFractionDigits:3})+"</td><td>"+escapeHtml(p?.unidade_base||"")+"</td></tr>";}).join("")||'<tr><td colspan="4">Nenhum item com estoque.</td></tr>';
+ }else if(type==="chambers"){
+  title.textContent="Câmaras frias";desc.textContent="Selecione uma câmara para consultar os produtos armazenados.";
+  head.innerHTML="<tr><th>Câmara</th><th>Descrição</th><th>Produtos com saldo</th><th>Ação</th></tr>";
+  body.innerHTML=chambers.map(c=>{const n=cachedStockRows.filter(x=>Number(x.camara_id)===Number(c.id)&&Number(x.quantidade)>0).length;return "<tr><td>"+escapeHtml(c.nome)+"</td><td>"+escapeHtml(c.descricao||"—")+"</td><td>"+n+"</td><td><button class='secondary' type='button' data-detail-chamber='"+c.id+"'>Abrir</button></td></tr>";}).join("")||'<tr><td colspan="4">Nenhuma câmara ativa.</td></tr>';
+  body.querySelectorAll("[data-detail-chamber]").forEach(b=>b.onclick=()=>openDashboardDetail("chamber",b.dataset.detailChamber));
+ }
+ panel.scrollIntoView({behavior:"smooth",block:"start"});
+}
 function renderChamberCards(stockRows=[]){
  const host=$("chamberCards");
  if(!host)return;
@@ -472,6 +519,10 @@ $("closeScannerBtn").onclick=()=>closeScanner();
 $("torchToggleBtn").onclick=()=>toggleScannerTorch();
 document.querySelectorAll("[data-tab]").forEach(b=>b.onclick=()=>{document.querySelectorAll("[data-tab]").forEach(x=>x.classList.toggle("active",x===b));document.querySelectorAll(".tab").forEach(x=>x.classList.add("hidden"));$("tab-"+b.dataset.tab).classList.remove("hidden");});
 $("refreshBtn").onclick=async()=>{try{await loadAll();message("Estoque atualizado.");}catch(e){message(e.message,true);}};
+$("detailBackBtn").onclick=closeDashboardDetail;
+$("openProductsDetail").onclick=()=>openDashboardDetail("products");
+$("openChambersDetail").onclick=()=>openDashboardDetail("chambers");
+$("openStockDetail").onclick=()=>openDashboardDetail("stock");
 $("stockChamber").onchange=()=>{chamberEntryProductId=null;$("chamberEntrySearch").value="";$("chamberEntryDetails").classList.add("hidden");$("chamberEntryMissing").classList.add("hidden");loadStock().catch(e=>message(e.message,true));};
 $("allChambersBtn").onclick=()=>{
  $("stockChamber").value="";chamberEntryProductId=null;
