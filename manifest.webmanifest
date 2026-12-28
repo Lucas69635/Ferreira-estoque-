@@ -11,9 +11,9 @@
   "theme_color": "#075b32",
   "icons": [
     {
-      "src": "./icon.svg",
+      "src": "./emblema-boi.jpg",
       "sizes": "any",
-      "type": "image/svg+xml",
+      "type": "image/jpeg",
       "purpose": "any maskable"
     }
   ]
