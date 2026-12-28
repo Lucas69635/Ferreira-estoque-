@@ -835,13 +835,13 @@ function juninhoParseMovement(raw){
 }
 function juninhoIsMovementIntent(q,op){
  if(!op)return false;
- const explicitAction=/\b(transferir|tranferir|mover|movimentar|retirar|retire|tirar|tire|adicionar|adicione|colocar|coloque|receber|recebi|repor|baixar|dar\s+baixa|registrar|registre|lancar|lance|anotar|anote|fazer|faca)\b.{0,40}\b(entrada|entradas|saida|saidas|perda|perdas|transferencia|transferencias)\b/.test(q);
+ const explicitAction=/\b(transferir|tranferir|mover|movimentar|passar|levar|mandar|retirar|retire|tirar|tire|adicionar|adicione|colocar|coloque|receber|recebi|repor|baixar|dar\s+baixa|registrar|registre|lancar|lance|anotar|anote|fazer|faca)\b/.test(q);
  const hasQuantity=Number.isFinite(op.quantidade)&&op.quantidade>0;
  const hasProduct=!!op.produto;
  const hasChamber=op.tipo==="entrada"?!!op.destino:!!op.origem;
- // Uma frase como "perda de 1 kg de acém na câmara 2" também é um pedido de baixa.
- const completeLoss=op.tipo==="perda"&&hasQuantity&&hasProduct&&hasChamber;
- return explicitAction||completeLoss;
+ // Frases completas com quantidade, produto e câmara também são pedidos de movimentação.
+ const completeMovement=hasQuantity&&hasProduct&&hasChamber;
+ return explicitAction||completeMovement;
 }
 function juninhoShowMovementConfirmation(op){
  juninhoPendingMovement=op;
