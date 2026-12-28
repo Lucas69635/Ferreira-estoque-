@@ -803,6 +803,7 @@ function juninhoParseMovement(raw){
  // Transferência tem prioridade sobre entrada/saída, inclusive com erros comuns de digitação.
  if(/\b(transferir|tranferir|transferencia|mover|movimentar|passar|levar|mandar)\b/.test(q))tipo="transferencia";
  else if(/\b(perda|perdi|estragou|descartar|descarte)\b/.test(q))tipo="perda";
+ else if(/\bdar\s+baixa\b/.test(q))tipo="saida";
  else if(/\b(retirar|retire|tirar|tire|saida|baixar|consumir)\b/.test(q))tipo="saida";
  else if(/\b(adicionar|adicione|entrada|colocar|coloque|recebi|receber|repor)\b/.test(q))tipo="entrada";
  if(!tipo)return null;
@@ -831,6 +832,16 @@ function juninhoParseMovement(raw){
   destino=tipo==="entrada"?juninhoFindChamber(q):null;
  }
  return {tipo,quantidade,unidadeSolicitada,produto,origem,destino};
+}
+function juninhoIsMovementIntent(q,op){
+ if(!op)return false;
+ const explicitAction=/\b(transferir|tranferir|mover|movimentar|retirar|retire|tirar|tire|adicionar|adicione|colocar|coloque|receber|recebi|repor|baixar|dar\s+baixa|registrar|registre|lancar|lance|anotar|anote|fazer|faca)\b.{0,40}\b(entrada|entradas|saida|saidas|perda|perdas|transferencia|transferencias)\b/.test(q);
+ const hasQuantity=Number.isFinite(op.quantidade)&&op.quantidade>0;
+ const hasProduct=!!op.produto;
+ const hasChamber=op.tipo==="entrada"?!!op.destino:!!op.origem;
+ // Uma frase como "perda de 1 kg de acém na câmara 2" também é um pedido de baixa.
+ const completeLoss=op.tipo==="perda"&&hasQuantity&&hasProduct&&hasChamber;
+ return explicitAction||completeLoss;
 }
 function juninhoShowMovementConfirmation(op){
  juninhoPendingMovement=op;
@@ -910,7 +921,11 @@ async function juninhoHistoryReply(q){
 }
 async function juninhoReply(raw){
  const q=normalizeText(raw);
- if(await juninhoHistoryReply(q))return;
+ if(!q)return;
+ const parsedMovement=juninhoParseMovement(raw);
+ const movementIntent=juninhoIsMovementIntent(q,parsedMovement);
+ // Pedidos de movimentação têm prioridade sobre palavras como "perda" usadas em consultas ao histórico.
+ if(!movementIntent&&await juninhoHistoryReply(q))return;
  if(!q)return;
  if(/^\s*(oi|ola|bom dia|boa tarde|boa noite)[!. ]*$/i.test(q)){juninhoSay("Oi! Tudo certo? Pode falar do seu jeito.");return;}
  if(/\b(ajuda|o que voce faz|o que voce consegue fazer|o que consegue fazer|me passa tudo que voce consegue fazer|tudo que voce consegue fazer|tudo que voce faz|quais funcoes|como funciona)\b/.test(q)){juninhoSay("Eu sou o Juninho, assistente do açougue. Posso: consultar a quantidade de um produto; mostrar todos os produtos cadastrados; separar os saldos por câmara; consultar o estoque total ou de uma câmara específica; consultar as movimentações de hoje, de ontem ou o histórico; ajudar a preparar entrada, saída, perda e transferência; e orientar você no cadastro. Para movimentações, confiro o saldo e mostro uma tela de confirmação antes de registrar. Não cadastro nem altero estoque sozinho. Também posso responder dúvidas sobre o uso do aplicativo.");return;}
@@ -930,7 +945,7 @@ async function juninhoReply(raw){
   return;
  }
  const registrationMatch=q.match(/\b(?:cadastrar|cadastre|cadastro|registrar|registre)\b(?:\s+(?:o|a|um|uma|produto))?\s+(.+)/);
- if(registrationMatch){
+ if(!movementIntent&&registrationMatch){
   let productName=registrationMatch[1].replace(/\b(no estoque|no sistema|pra mim|para mim)\b/g,"").trim().replace(/^(o|a|um|uma)\s+/,"");
   // Remove instruções de quantidade/categoria do nome falado.
   productName=productName.replace(/\s+quantidade\b.*$/,"").replace(/\s+categoria\b.*$/,"").replace(/\s+\d+(?:[.,]\d+)?\s*(kg|quilo|quilos|g|grama|gramas|caixa|caixas|unidade|unidades|pacote|pacotes)?\s*$/,"").trim();
@@ -1016,7 +1031,7 @@ async function juninhoReply(raw){
   juninhoSay("Produtos ativos cadastrados ("+activeProducts.length+"):\n"+(activeProducts.length?activeProducts.map((p,i)=>(i+1)+". "+p.nome+" ("+(p.unidade_base||"unidade")+")").join("\n"):"Nenhum produto ativo cadastrado."));
   return;
  }
- const op=juninhoParseMovement(raw);
+ const op=movementIntent?parsedMovement:null;
  if(op){
   if(!Number.isFinite(op.quantidade)||op.quantidade<=0){juninhoSay("Qual quantidade devo considerar? Informe um número maior que zero, por exemplo: “adicionar 3 kg de acém na câmara fria 1”.");return;}
   if(!op.produto){juninhoSay("Não achei qual produto você quis dizer. Pode me dar mais uma dica, falar o nome de outro jeito ou passar o código de barras?");return;}
