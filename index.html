@@ -199,10 +199,17 @@ header:before{content:"";position:absolute;inset:0;pointer-events:none;backgroun
 </style>
 </head>
 <body>
-<header><button id="mainMenuBtn" class="main-menu-btn" type="button" aria-label="Abrir menu">☰</button><div class="brand"><img class="brand-mark" src="./emblema-ferreira.svg" alt="Emblema Supermercado Ferreira"><div><h1>Supermercado Ferreira</h1><small>CONTROLE DE ESTOQUE · AÇOUGUE</small></div></div><div class="header-actions"><button id="settingsMenuBtn" class="secondary hidden" type="button" aria-label="Configurações" aria-expanded="false">⋮</button><button id="logout" class="secondary hidden" style="width:auto">Sair</button></div></header>
+<header><button id="mainMenuBtn" class="main-menu-btn" type="button" aria-label="Abrir menu">☰</button><div class="brand"><img id="brandLogo" class="brand-mark" src="./emblema-ferreira.svg" alt="Emblema Supermercado Ferreira"><div><h1>Supermercado Ferreira</h1><small>CONTROLE DE ESTOQUE · AÇOUGUE</small></div></div><div class="header-actions"><button id="settingsMenuBtn" class="secondary hidden" type="button" aria-label="Configurações" aria-expanded="false">⋮</button><button id="logout" class="secondary hidden" style="width:auto">Sair</button></div></header>
 <div id="settingsBackdrop" class="settings-backdrop hidden"></div>
+<div id="logoModal" class="panel hidden" style="position:fixed;z-index:1300;inset:50% auto auto 50%;transform:translate(-50%,-50%);width:min(420px,calc(100vw - 28px));margin:0;box-shadow:0 12px 40px #0005">
+<h2>🖼️ Personalizar logotipo</h2><p class="muted">Escolha uma imagem da galeria. Ela será usada no cabeçalho deste aparelho.</p>
+<div style="display:flex;justify-content:center;margin:14px 0"><img id="logoPreview" alt="Prévia do logotipo" src="./emblema-ferreira.svg" style="width:160px;height:160px;object-fit:contain;border:1px solid #dce7de;border-radius:16px;background:#fff"></div>
+<input id="logoFileInput" type="file" accept="image/*" style="margin:8px 0">
+<div class="actions" style="margin-top:12px"><button id="logoApplyBtn" type="button">Usar este logotipo</button><button id="logoResetBtn" class="secondary" type="button">Restaurar padrão</button><button id="logoCloseBtn" class="secondary" type="button">Fechar</button></div>
+<p class="muted" style="margin-top:10px">A imagem personalizada fica salva neste aparelho. Para trocar o ícone da tela inicial, será necessário atualizar o ícone do aplicativo.</p></div>
 <nav id="settingsMenu" class="settings-menu hidden" aria-label="Configurações">
  <div class="settings-caption">CONFIGURAÇÕES DO AÇOUGUE</div>
+ <button type="button" data-settings-action="logo">🖼️ Personalizar logotipo</button>
  <button type="button" data-settings-action="chambers">❄️ Câmaras frias</button>
  <button type="button" data-settings-action="products">📦 Produtos e categorias</button>
  <button type="button" data-settings-action="refresh">🔄 Atualizar dados</button>
@@ -601,12 +608,27 @@ $("loginBtn").onclick=async()=>{
  catch(e){message("Entrou, mas houve erro ao carregar os dados: "+e.message,true);}
 };
 $("logout").onclick=async()=>{juninhoWakeEnabled=false;juninhoStopWakeListening();juninhoUpdateWakeUI();appSessionActive=false;if(autoRefreshTimer)clearInterval(autoRefreshTimer);if(realtimeChannel)await client.removeChannel(realtimeChannel);await client.auth.signOut();location.reload();};
+function getSavedLogo(){try{return localStorage.getItem("ferreira_custom_logo")||"";}catch(e){return "";}}
+function applySavedLogo(){const img=$("brandLogo");if(img)img.src=getSavedLogo()||"./emblema-ferreira.svg";}
+let selectedLogoData="";
+$("logoFileInput").onchange=async()=>{
+ const file=$("logoFileInput").files?.[0];if(!file)return;
+ if(!file.type.startsWith("image/")){message("Escolha um arquivo de imagem.",true);return;}
+ if(file.size>12*1024*1024){message("A imagem deve ter até 12 MB.",true);return;}
+ try{const bitmap=await createImageBitmap(file),canvas=document.createElement("canvas"),scale=Math.min(1,700/Math.max(bitmap.width,bitmap.height));canvas.width=Math.max(1,Math.round(bitmap.width*scale));canvas.height=Math.max(1,Math.round(bitmap.height*scale));const ctx=canvas.getContext("2d");ctx.fillStyle="#fff";ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(bitmap,0,0,canvas.width,canvas.height);selectedLogoData=canvas.toDataURL("image/jpeg",.86);$("logoPreview").src=selectedLogoData;bitmap.close?.();}
+ catch(e){message("Não consegui abrir essa imagem. Tente escolher outra foto.",true);}
+};
+$("logoApplyBtn").onclick=()=>{if(!selectedLogoData){message("Primeiro escolha uma imagem da galeria.",true);return;}try{localStorage.setItem("ferreira_custom_logo",selectedLogoData);applySavedLogo();$("logoModal").classList.add("hidden");selectedLogoData="";message("Logotipo atualizado neste aparelho.");}catch(e){message("Não foi possível salvar a imagem. Escolha uma foto menor.",true);}};
+$("logoResetBtn").onclick=()=>{try{localStorage.removeItem("ferreira_custom_logo");}catch(e){}selectedLogoData="";applySavedLogo();$("logoPreview").src="./emblema-ferreira.svg";$("logoFileInput").value="";message("Logotipo padrão restaurado neste aparelho.");};
+$("logoCloseBtn").onclick=()=>{$("logoModal").classList.add("hidden");selectedLogoData="";};
+applySavedLogo();
 function closeSettingsMenu(){$("settingsMenu").classList.add("hidden");$("settingsBackdrop").classList.add("hidden");$("settingsMenuBtn").setAttribute("aria-expanded","false");}
 function openSettingsMenu(){ $("settingsMenu").classList.remove("hidden");$("settingsBackdrop").classList.remove("hidden");$("settingsMenuBtn").setAttribute("aria-expanded","true");}
 $("settingsMenuBtn").onclick=()=> $("settingsMenu").classList.contains("hidden")?openSettingsMenu():closeSettingsMenu();
 $("settingsBackdrop").onclick=closeSettingsMenu;
 document.querySelectorAll("[data-settings-action]").forEach(btn=>btn.onclick=async()=>{
  const action=btn.dataset.settingsAction;closeSettingsMenu();
+ if(action==="logo"){$("logoModal").classList.remove("hidden");$("logoFileInput").value="";$("logoPreview").src=getSavedLogo()||"./emblema-ferreira.svg";return;}
  if(action==="chambers"||action==="products"){document.querySelector('[data-tab="'+action+'"]').click();if(action==="products")$("categoryManager").scrollIntoView({behavior:"smooth",block:"start"});return;}
  if(action==="refresh"){try{await loadAll();message("Dados atualizados.");}catch(e){message(e.message,true);}return;}
  if(action==="juninhoVoice"){$("juninhoPanel").classList.remove("hidden");juninhoFillVoiceOptions();$("juninhoVoiceSettings").classList.remove("hidden");$("juninhoVoiceSelect").focus();return;}
