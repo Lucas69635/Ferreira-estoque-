@@ -1,17 +1,11 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-<defs><linearGradient id="g" x2="0" y2="1"><stop stop-color="#fff"/><stop offset="1" stop-color="#eaf7ec"/></linearGradient><linearGradient id="green" x2="1" y2="1"><stop stop-color="#087b35"/><stop offset="1" stop-color="#003d1d"/></linearGradient></defs>
-<rect x="10" y="10" width="492" height="492" rx="66" fill="url(#g)" stroke="#087b35" stroke-width="13"/>
-<path d="M65 180 Q42 89 111 62 Q99 128 172 116 Q256 87 340 116 Q413 128 401 62 Q470 89 447 180 L420 207 Q397 160 351 165 L321 216 Q256 256 191 216 L161 165 Q115 160 92 207Z" fill="url(#green)" stroke="#064d27" stroke-width="7"/>
-<path d="M183 170 Q210 142 256 149 Q302 142 329 170 L313 238 Q287 273 256 276 Q225 273 199 238Z" fill="#064b27" stroke="#fff" stroke-width="7"/>
-<path d="M209 213 Q225 199 240 216 M272 216 Q287 199 303 213" fill="none" stroke="#fff" stroke-width="9" stroke-linecap="round"/>
-<path d="M236 249 Q256 260 276 249" fill="none" stroke="#fff" stroke-width="8" stroke-linecap="round"/>
-<path d="M335 187 L432 205 L412 337 L317 320Z" fill="#fff" stroke="#087b35" stroke-width="12" stroke-linejoin="round"/>
-<path d="M354 177 L420 189 L414 215 L348 203Z" fill="#16a34a" stroke="#075b32" stroke-width="8"/>
-<g fill="none" stroke="#16a34a" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"><path d="M345 243l12 13 22-26 M388 250l27 5 M338 282l12 13 22-26 M381 289l27 5"/></g>
-<path d="M65 322 Q140 276 218 309 Q262 326 294 354 L251 380 L76 373Z" fill="#c91f22" stroke="#8d1116" stroke-width="8"/>
-<path d="M93 331 Q150 301 205 331 M130 354 Q181 333 238 357" fill="none" stroke="#ffd6bd" stroke-width="11" stroke-linecap="round"/>
-<rect x="27" y="360" width="458" height="90" rx="25" fill="url(#green)" stroke="#7bdc21" stroke-width="8"/>
-<text x="256" y="398" font-family="Arial,sans-serif" font-size="29" font-weight="bold" text-anchor="middle" fill="#fff">SUPERMERCADO</text>
-<text x="256" y="439" font-family="Arial,sans-serif" font-size="47" font-weight="900" text-anchor="middle" fill="#fff">FERREIRA</text>
-<text x="256" y="478" font-family="Arial,sans-serif" font-size="22" font-weight="bold" text-anchor="middle" fill="#064b27">Controle de Estoque do Açougue</text>
-</svg>
+<defs><linearGradient id="g" x2="0" y2="1"><stop stop-color="#00d13b"/><stop offset=".5" stop-color="#08752b"/><stop offset="1" stop-color="#003719"/></linearGradient><linearGradient id="p" x2="0" y2="1"><stop stop-color="#006b2c"/><stop offset="1" stop-color="#003719"/></linearGradient><linearGradient id="m" x2=".2" y2="1"><stop stop-color="#ffaaa0"/><stop offset=".5" stop-color="#e51e24"/><stop offset="1" stop-color="#a90010"/></linearGradient></defs>
+<rect x="5" y="5" width="502" height="502" rx="64" fill="#fff" stroke="#00a832" stroke-width="12"/><rect x="17" y="17" width="478" height="478" rx="54" fill="none" stroke="#003e1b" stroke-width="8"/>
+<path d="M95 260Q32 190 78 77Q100 22 145 20Q118 75 164 98Q208 69 256 69Q304 69 348 98Q394 75 367 20Q412 22 434 77Q480 190 417 260Z" fill="url(#g)" stroke="#003b1b" stroke-width="13"/>
+<path d="M115 177Q64 99 96 63Q102 137 173 135L210 119Q256 96 302 119L339 135Q410 137 416 63Q448 99 397 177L350 204L162 204Z" fill="#006c28" stroke="#fff" stroke-width="8"/>
+<path d="M173 143Q210 111 256 119Q302 111 339 143L358 250Q332 319 256 334Q180 319 154 250Z" fill="#087a2c" stroke="#003b1b" stroke-width="10"/>
+<path d="M178 205Q201 177 222 202L213 240Q190 236 178 205M334 205Q311 177 290 202L299 240Q322 236 334 205" fill="#003b1b" stroke="#fff" stroke-width="7"/><path d="M201 276Q256 245 311 276Q294 319 256 320Q218 319 201 276Z" fill="#003e1b" stroke="#fff" stroke-width="9"/><path d="M225 288Q256 304 287 288" fill="none" stroke="#fff" stroke-width="8" stroke-linecap="round"/>
+<path d="M350 186L455 210L425 350L323 326Z" fill="#fff" stroke="#006b2c" stroke-width="13" stroke-linejoin="round"/><path d="M366 174L443 191L436 222L359 205Z" fill="#00a936" stroke="#004b20" stroke-width="9"/><circle cx="402" cy="184" r="8" fill="#fff"/><g fill="none" stroke="#00a936" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"><path d="M354 250l14 14 23-28M397 262l35 7M345 292l14 14 23-28M388 304l35 7"/></g>
+<path d="M32 302Q63 250 106 251Q130 219 177 241Q212 225 250 257Q284 270 307 311L290 348L60 350Z" fill="url(#m)" stroke="#9d0a12" stroke-width="9"/><path d="M54 299Q92 255 126 273Q151 244 181 267Q211 247 246 280Q270 291 288 319Q253 338 220 321Q186 341 153 319Q111 338 77 321Z" fill="#f02c2c" stroke="#ffd1bd" stroke-width="13"/><path d="M89 293Q112 276 133 291M158 282Q181 268 198 290M207 307Q233 291 255 313" fill="none" stroke="#fff0dd" stroke-width="10" stroke-linecap="round"/>
+<path d="M27 343Q256 315 485 343L485 438Q485 472 450 472L62 472Q27 472 27 438Z" fill="url(#p)" stroke="#00c83c" stroke-width="10"/><path d="M42 352Q256 329 470 352" fill="none" stroke="#d5ef18" stroke-width="5"/>
+<text x="256" y="388" text-anchor="middle" font-family="Arial,sans-serif" font-size="30" font-weight="900" fill="#fff">SUPERMERCADO</text><text x="256" y="445" text-anchor="middle" font-family="Arial,sans-serif" font-size="62" font-weight="900" font-style="italic" fill="#fff">FERREIRA</text><text x="256" y="495" text-anchor="middle" font-family="Arial,sans-serif" font-size="22" font-weight="bold" font-style="italic" fill="#00451d">Controle de Estoque do Açougue</text></svg>
