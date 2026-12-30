@@ -1,4 +1,4 @@
-const CACHE_NAME="ferreira-estoque-shell-v24";
+const CACHE_NAME="ferreira-estoque-shell-v25";
 const APP_SHELL=["./","./index.html","./offline.js","./manifest.webmanifest","./emblema-ferreira.svg","./app-icon.png","./juninho-avatar.svg"];
 self.addEventListener("install",event=>{
  event.waitUntil(caches.open(CACHE_NAME).then(cache=>cache.addAll(APP_SHELL)).then(()=>self.skipWaiting()));
