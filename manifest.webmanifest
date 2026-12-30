@@ -11,15 +11,9 @@
   "theme_color": "#075b32",
   "icons": [
     {
-      "src": "./emblema-ferreira.svg",
+      "src": "./emblema-ferreira.svg?v=28",
       "sizes": "any",
       "type": "image/svg+xml",
-      "purpose": "any"
-    },
-    {
-      "src": "./app-icon.png",
-      "sizes": "192x192",
-      "type": "image/png",
       "purpose": "any"
     }
   ]
