@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240">
+<defs><clipPath id="c"><circle cx="120" cy="120" r="116"/></clipPath><linearGradient id="bg" x2="0" y2="1"><stop stop-color="#e9f5ec"/><stop offset="1" stop-color="#c8e6d0"/></linearGradient></defs>
+<circle cx="120" cy="120" r="118" fill="#087b35"/>
+<g clip-path="url(#c)"><circle cx="120" cy="120" r="112" fill="url(#bg)"/>
+<path d="M20 240c8-55 43-83 100-83s92 28 100 83" fill="#087b35"/>
+<path d="M74 165l46 30 46-30 23 75H51z" fill="#fff"/><path d="M91 177l29 22 29-22-11 63h-36z" fill="#075b32"/>
+<path d="M64 91c0-47 24-70 58-70s58 23 58 70v35c0 44-27 72-58 72s-58-28-58-72z" fill="#f2b98f"/>
+<path d="M62 96c-5-55 20-81 61-81 43 0 65 29 56 82-11-15-23-28-42-34-19 16-47 23-75 23z" fill="#24201e"/>
+<path d="M60 67c6-37 29-53 63-53 33 0 55 16 60 53l-12 12H72z" fill="#087b35"/><path d="M63 58c13-25 32-37 60-37s48 12 59 37z" fill="#fff"/><path d="M111 28h18v10h-18z" fill="#087b35"/><text x="120" y="53" text-anchor="middle" font-family="Arial" font-size="13" font-weight="bold" fill="#087b35">FERREIRA</text>
+<ellipse cx="96" cy="111" rx="6" ry="8" fill="#292321"/><ellipse cx="144" cy="111" rx="6" ry="8" fill="#292321"/><path d="M105 145q15 13 30 0" fill="none" stroke="#713c2c" stroke-width="5" stroke-linecap="round"/>
+<path d="M82 132q-4 30 38 35 42-5 38-35-13 17-38 17t-38-17" fill="#39251f"/>
+<path d="M45 211q22-42 75-42t75 42" fill="#087b35"/><path d="M92 178l28 20 28-20" fill="none" stroke="#fff" stroke-width="5"/>
+<circle cx="120" cy="120" r="116" fill="none" stroke="#fff" stroke-width="5"/></g></svg>
